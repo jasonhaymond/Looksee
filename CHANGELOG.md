@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [5.11.0] - 2026-11-28
+
+### Added
+
+- **See every alert sent through a channel.** The Channels page shows how many alert
+  rules use each channel; clicking it lists them by site, with each check and
+  endpoint, whether the channel is used for escalation only, plus security
+  notifications and watchdog agents that use it. The Android app has the same list
+  (**Channels → Used by…**).
+- **Move or copy alerts to another channel in bulk**, e.g. from email to
+  Notifications: tick the rules (or **Select all**), pick the target, choose Move or
+  Copy. Escalation channels stay escalation channels, rules never get the same
+  channel twice, watchdogs are only moved to channel types an agent can send, and
+  security notifications aren't moved to email channels (they never use those).
+  New engine routes `GET /api/channels/:id/usage` and `POST /api/channels/:id/move`,
+  with tests (including that another channel's rules can't be rewired through it).
+
 ## [5.10.0] - 2026-11-25
 
 ### Added

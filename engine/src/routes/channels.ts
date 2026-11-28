@@ -1,6 +1,7 @@
 // API routes for notification channels (email, webhook, web push, Slack,
 // Teams, Telegram…): list, create, edit, message templates and preview, send a
-// test, delete.
+// test, delete, see everything that uses a channel, and move or copy those
+// uses to another channel (services/channelUsage.ts).
 //
 // Security: every route requires a signed-in session; a channel's delivery
 // settings (webhook URLs, bot tokens) are write-only — they're never sent back
@@ -14,6 +15,8 @@ import { requireAuth } from "../middleware/auth.js";
 import { deliver } from "../services/alerting.js";
 import { ALERT_EVENTS, DEFAULT_TEMPLATES, TEMPLATE_VARIABLES, renderFor, sampleContext, type Templates } from "../services/notifications/templates.js";
 import { own, setOwn } from "../lib/own.js";
+import { isUuid } from "../lib/ids.js";
+import { channelUsage, moveChannelUses, parseMoveRequest, ruleCounts } from "../services/channelUsage.js";
 
 export const channelsRouter = Router();
 channelsRouter.use(requireAuth);
@@ -48,9 +51,54 @@ const publicView = (row: typeof notificationChannels.$inferSelect) => {
   return view;
 };
 
+/**
+ * GET /api/channels — every channel, by name, without its secret settings.
+ * Each carries ruleCount: how many alert rules notify it.
+ */
 channelsRouter.get("/", async (_req, res) => {
   const rows = await db.query.notificationChannels.findMany({ orderBy: (c, { asc }) => asc(c.name) });
-  res.json(rows.map(publicView));
+  const counts = await ruleCounts();
+  res.json(rows.map((c) => ({ ...publicView(c), ruleCount: counts.get(c.id) ?? 0 })));
+});
+
+/**
+ * GET /api/channels/:id/usage — the alert rules (with their check, site and
+ * endpoint), security notifications and watchdog agents that use this channel.
+ */
+channelsRouter.get("/:id/usage", async (req, res) => {
+  const id = String(req.params.id);
+  // A malformed ID would otherwise reach the query; treat it as not found.
+  const channel = isUuid(id) ? await db.query.notificationChannels.findFirst({ where: eq(notificationChannels.id, id) }) : undefined;
+  if (!channel) {
+    res.status(404).json({ error: "Channel not found" });
+    return;
+  }
+  res.json(await channelUsage(id));
+});
+
+/**
+ * POST /api/channels/:id/move { to, mode: "move"|"copy", linkIds, security,
+ * watchdogEndpointIds } — moves the chosen uses of this channel to channel
+ * `to` (or adds `to` beside it, for "copy"). Rewrites alert rules, security
+ * settings and watchdog settings; see services/channelUsage.ts.
+ */
+channelsRouter.post("/:id/move", async (req, res) => {
+  const id = String(req.params.id);
+  if (!isUuid(id)) {
+    res.status(404).json({ error: "Channel not found" });
+    return;
+  }
+  const parsed = parseMoveRequest(id, (req.body ?? {}) as Record<string, unknown>);
+  if (parsed.error) {
+    res.status(400).json({ error: parsed.error });
+    return;
+  }
+  const result = await moveChannelUses(id, parsed.value!);
+  if ("notFound" in result) {
+    res.status(result.notFound === "source" ? 404 : 400).json({ error: result.notFound === "source" ? "Channel not found" : "The channel to move to doesn't exist" });
+    return;
+  }
+  res.json(result);
 });
 
 // Defaults and variable list for the template editor.
@@ -65,6 +113,10 @@ channelsRouter.post("/preview", (req, res) => {
   res.json(Object.fromEntries(ALERT_EVENTS.map((ev) => [ev, renderFor(templates, { ...ctx, event: ev, status: ev === "resolved" ? "UP" : "DOWN" })])));
 });
 
+/**
+ * POST /api/channels { name, type, config, templates } — adds a channel.
+ * The type must be one of VALID_TYPES; the response never includes config.
+ */
 channelsRouter.post("/", async (req, res) => {
   const name = String(req.body?.name ?? "").trim();
   const type = req.body?.type;
@@ -77,6 +129,10 @@ channelsRouter.post("/", async (req, res) => {
   res.status(201).json(publicView(channel));
 });
 
+/**
+ * PATCH /api/channels/:id — renames, replaces the (write-only) settings,
+ * turns on/off, or saves templates. Fields left out stay as they are.
+ */
 channelsRouter.patch("/:id", async (req, res) => {
   const updates: Partial<typeof notificationChannels.$inferInsert> = {};
   if (req.body?.name !== undefined) updates.name = String(req.body.name).trim();
@@ -106,6 +162,10 @@ channelsRouter.post("/:id/test", async (req, res) => {
   }
 });
 
+/**
+ * DELETE /api/channels/:id — removes the channel. The database removes its
+ * alert-rule links with it, so those rules simply have one channel fewer.
+ */
 channelsRouter.delete("/:id", async (req, res) => {
   await db.delete(notificationChannels).where(eq(notificationChannels.id, req.params.id));
   res.status(204).end();

@@ -3,7 +3,7 @@
 A self-hosted monitoring engine for LAN/WAN devices, services, and processes — simple to
 configure day-to-day, unlike Zabbix. See [`spec.md`](spec.md) for the full project spec.
 
-**Status**: v5.10.0 — 65 check types across the engine and agent (reachability, web,
+**Status**: v5.11.0 — 65 check types across the engine and agent (reachability, web,
 real-browser, DNS/DNSSEC, DNS zone history (by transfer or discovery, with a saved baseline), TLS, mail/SSH/LDAP/RDP, NTP/DHCP, databases, Prometheus,
 app integrations, SNMP with an OID dictionary, calculations and reusable templates,
 interface tables, printers, traps/syslog, Redfish/IPMI, Proxmox, VMware, Hyper-V,
@@ -27,11 +27,12 @@ connection to the server (no Google or other third-party push service). Built an
 verified end to end locally (see [`CHANGELOG.md`](CHANGELOG.md) for exactly what was
 tested how).
 
-**Current version: v5.10.0** — every past result opens to its full details, every alert
-carries a timestamp with its time zone (`ALERT_TIME_ZONE`), alert lists show when each
-alert ended, and `update.sh` builds the Android app; see
-[`CHANGELOG.md`](CHANGELOG.md#5100---2026-11-25) (5.9.0: full check results, DNS zones read
-without a transfer, duplicating endpoints, "how to fix" guidance; 5.8.0: the Android app).
+**Current version: v5.11.0** — each channel lists every alert rule, security
+notification and watchdog that sends through it, and the chosen ones can be moved or
+copied to another channel in bulk (e.g. email to Notifications); see
+[`CHANGELOG.md`](CHANGELOG.md#5110---2026-11-28) (5.10.0: every past result opens to its
+full details, timestamps on all alerts; 5.9.0: full check results, DNS zones read without
+a transfer, duplicating endpoints, "how to fix" guidance; 5.8.0: the Android app).
 5.0 renames what 4.x called endpoints to **sites** and hosts to **endpoints** (in the
 database too), adds the sidebar tree, groups, exclusions, recovery options, watchdog
 agents, software and vulnerability checks, SNMP templates and calculations, and role

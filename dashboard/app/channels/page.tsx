@@ -1,6 +1,9 @@
 // The Channels page (/channels): notification channels (email, webhook, web
 // push, Slack, Teams, Telegram, Notifications to browsers and the Android app…), their message templates with a live preview,
-// send-a-test, and the SMTP server settings.
+// send-a-test, the SMTP server settings, and for each channel a "Used by"
+// list of the alert rules, security notifications and watchdogs that send to
+// it, from which they can be moved or copied to another channel in bulk
+// (components/ChannelUsage.tsx).
 //
 // Channel secrets and the SMTP password are write-only. "use client" makes
 // this a React component that runs in the browser; the engine refuses every
@@ -24,7 +27,12 @@ import {
   validateChannelConfig,
 } from "../components/ChannelConfigFields";
 import { own } from "../lib/own";
+import { ChannelUsageDialog } from "../components/ChannelUsage";
 
+/**
+ * The collapsible "SMTP server" box: the one mail server every email channel
+ * and sign-in code uses. The password is write-only (left blank keeps it).
+ */
 function SmtpSettingsSection() {
   const [settings, setSettings] = useState<SmtpSettings | null>(null);
   const [host, setEndpoint] = useState("");
@@ -140,6 +148,14 @@ function SmtpSettingsSection() {
 }
 
 
+/**
+ * The message-template dialog for one channel: a title and message per alert
+ * event, with a live preview rendered by the engine from sample data.
+ *
+ * @param channel the channel being edited
+ * @param onClose closes the dialog
+ * @param onSaved reloads the list after saving
+ */
 function TemplateEditor({ channel, onClose, onSaved }: { channel: Channel; onClose: () => void; onSaved: () => void }) {
   const [info, setInfo] = useState<TemplateInfo | null>(null);
   const [templates, setTemplates] = useState<Record<string, ChannelTemplate>>(channel.templates ?? {});
@@ -226,8 +242,18 @@ function TemplateEditor({ channel, onClose, onSaved }: { channel: Channel; onClo
   );
 }
 
-function ChannelRow({ channel, onChanged, toast }: { channel: Channel; onChanged: () => void; toast: (m: string, k?: "info" | "error") => void }) {
+/**
+ * One channel in the list: its name, type, rule count ("Used by"), and the
+ * Manage menu (test, templates, settings, rename, on/off, delete).
+ *
+ * @param channel the channel shown
+ * @param channels every channel, for the "Used by" dialog's move/copy target
+ * @param onChanged reloads the list after any change
+ * @param toast shows a short message
+ */
+function ChannelRow({ channel, channels, onChanged, toast }: { channel: Channel; channels: Channel[]; onChanged: () => void; toast: (m: string, k?: "info" | "error") => void }) {
   const [renaming, setRenaming] = useState(false);
+  const [showingUsage, setShowingUsage] = useState(false);
   const [name, setName] = useState(channel.name);
   const [editingConfig, setEditingConfig] = useState(false);
   const [editingTemplates, setEditingTemplates] = useState(false);
@@ -272,6 +298,10 @@ function ChannelRow({ channel, onChanged, toast }: { channel: Channel; onChanged
           <span className="flex flex-wrap items-center gap-2">
             <span className="font-medium">{channel.name}</span>
             <span className="rounded bg-[var(--border)]/50 px-1.5 py-0.5 text-xs">{CHANNEL_TYPE_LABEL[channel.type] ?? channel.type}</span>
+            {/* Opens the list of everything that sends here, with bulk move/copy. */}
+            <button type="button" onClick={() => setShowingUsage(true)} className="text-xs text-[var(--muted)] underline underline-offset-2 hover:text-[var(--text)]">
+              {channel.ruleCount ? `used by ${channel.ruleCount} alert rule${channel.ruleCount === 1 ? "" : "s"}` : "not used by any alert rule"}
+            </button>
             {custom && <span className="text-xs text-[var(--muted)]">custom templates</span>}
             {!channel.enabled && <span className="text-xs text-[var(--warn)]">disabled</span>}
           </span>
@@ -291,6 +321,7 @@ function ChannelRow({ channel, onChanged, toast }: { channel: Channel; onChanged
                 }
               },
             },
+            { key: "usage", label: "See what uses it / move to another channel…", run: () => setShowingUsage(true) },
             { key: "tpl", label: "Edit message templates…", run: () => setEditingTemplates(true) },
             ...(channel.type !== "web_push" ? [{ key: "cfg", label: "Replace settings…", run: () => setEditingConfig(true) }] : []),
             { key: "rename", label: "Rename", run: () => setRenaming(true) },
@@ -327,10 +358,12 @@ function ChannelRow({ channel, onChanged, toast }: { channel: Channel; onChanged
         </form>
       )}
       {editingTemplates && <TemplateEditor channel={channel} onClose={() => setEditingTemplates(false)} onSaved={onChanged} />}
+      {showingUsage && <ChannelUsageDialog channel={channel} channels={channels} onClose={() => setShowingUsage(false)} onChanged={onChanged} toast={toast} />}
     </li>
   );
 }
 
+/** The page: SMTP settings, the channel list, and the "Add a channel" form. */
 export default function ChannelsPage() {
   const authed = usePageAuth();
   const [channels, setChannels] = useState<Channel[]>([]);
@@ -372,7 +405,7 @@ export default function ChannelsPage() {
   return (
     <main className="mx-auto max-w-4xl p-4 sm:p-6">
       <h2 className="mb-3 text-lg font-medium">Notification channels</h2>
-      <PageHelp anchor="channels">Channels are where alerts go: email, Slack, Teams, Telegram, any webhook, or Notifications (browsers and the Looksee Android app). A check&apos;s alert rules decide when; each channel&apos;s templates decide what the message says.</PageHelp>
+      <PageHelp anchor="channels">Channels are where alerts go: email, Slack, Teams, Telegram, any webhook, or Notifications (browsers and the Looksee Android app). A check&apos;s alert rules decide when; each channel&apos;s templates decide what the message says. Click &ldquo;used by…&rdquo; on a channel to see every alert sent through it and move them to another channel.</PageHelp>
 
       <SmtpSettingsSection />
 
@@ -385,7 +418,7 @@ export default function ChannelsPage() {
               <SortPicker sort={sort} options={[["name", "Name"], ["type", "Type"], ["enabled", "Enabled first"]]} />
             </li>
             {sort.apply(channels).map((c) => (
-              <ChannelRow key={c.id} channel={c} onChanged={load} toast={toast.show} />
+              <ChannelRow key={c.id} channel={c} channels={channels} onChanged={load} toast={toast.show} />
             ))}
           </ul>
         )}

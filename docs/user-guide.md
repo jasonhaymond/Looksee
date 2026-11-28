@@ -1234,6 +1234,34 @@ exactly the path a real one takes — do this after adding any channel), **Edit 
 templates…**, **Replace settings…** (saved URLs and tokens are never shown again, so
 this replaces them), rename, disable/enable, and delete.
 
+**What uses a channel, and moving alerts to another one.** Next to each channel's
+type the list says how many alert rules use it (*used by 3 alert rules*). Click that
+text, or choose **Manage → See what uses it / move to another channel…**, to open the
+**Used by** list:
+
+1. The list shows every alert rule that sends to the channel, grouped by site, with
+   the check, endpoint, check type and *on down* / *on warning or down*. *escalation
+   only* marks a rule that uses the channel only after its escalation delay; *rule
+   off* marks a disabled rule. Below the rules are **Security notifications** (if the
+   Security page sends to this channel) and any **Watchdog agents** that post to it.
+   Click a check's name to open it.
+2. Tick the items to change, or click **Select all**.
+3. In **Send the chosen items to**, pick the other channel, for example your
+   *Notifications* channel to switch alerts from email to the phone app.
+4. Choose **Move** (they stop using this channel) or **Copy (keep this one too)**
+   (they send to both), then click **Move N items** / **Copy N items** and confirm.
+
+A message at the bottom of the page says what changed, e.g. *Moved 3 alert rules to
+"Phone notifications".* and the counts in the list update. Each rule keeps its role:
+an escalation channel is replaced by an escalation channel. A rule that already
+sends to the chosen channel isn't given it twice, and the message says how many
+already did. Watchdog agents send their own messages while Looksee is down, so they
+can only use Telegram, Slack, Teams or webhook channels. When you move to any other
+type, the chosen watchdogs stay where they were, and the dialog and the message
+both say so. Likewise, security notifications never go through email channels (they're
+emailed to the address on the Security page), so they aren't moved to one. In the Android app the same list is under **More → Channels → Used by…**:
+tap rows to choose them, and long-press a rule to open its check.
+
 **Message templates.** Every channel sends four kinds of message — *triggered*,
 *resolved*, *reminder*, *escalated* — each with a title (email subject) and body. Leave
 a field blank to use the default. Insert any of these variables:

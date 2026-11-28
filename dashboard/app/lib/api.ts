@@ -288,7 +288,15 @@ export type BulkResult = { affected: number; errors: { id: string; error: string
 export type ChannelTemplate = { title?: string; body?: string };
 // type web_push is "Notifications" (browsers with push on + the Android app).
 // A channel's settings are write-only, so they never come back.
-export type Channel = { id: string; name: string; type: string; enabled: boolean; templates?: Record<string, ChannelTemplate> };
+// ruleCount: how many alert rules notify it (only on the channel list).
+export type Channel = { id: string; name: string; type: string; enabled: boolean; templates?: Record<string, ChannelTemplate>; ruleCount?: number };
+// Everything that uses a channel (routes/channels.ts GET /:id/usage). One
+// rule row per link: escalation = notified only after the rule's escalation delay.
+export type ChannelRuleUse = { linkId: string; ruleId: string; checkId: string; checkName: string; checkType: string; siteId: string; siteName: string; endpointId: string | null; endpointName: string | null; escalation: boolean; ruleEnabled: boolean; triggerOn: string };
+export type ChannelUsage = { rules: ChannelRuleUse[]; security: boolean; watchdogs: { endpointId: string; endpointName: string }[] };
+// A bulk move/copy of a channel's uses to another channel, and what it changed.
+export type ChannelMoveInput = { to: string; mode: "move" | "copy"; linkIds: string[]; security?: boolean; watchdogEndpointIds?: string[] };
+export type ChannelMoveResult = { rules: number; alreadyHadTarget: number; security: boolean; securitySkipped: boolean; watchdogs: number; watchdogsSkipped: number };
 // A phone running the Android app, registered for app notifications.
 export type AppDevice = { id: string; name: string; appVersion: string | null; platform: string | null; lastConnectedAt: string | null; lastIp: string | null; createdAt: string; connected: boolean };
 // One notification sent (or waiting to be sent) to a phone.
@@ -765,6 +773,9 @@ export const api = {
   previewTemplates: (templates: Record<string, ChannelTemplate>) => request<Record<string, { title: string; body: string }>>("/api/channels/preview", json({ templates })),
   testChannel: (id: string) => request<{ sent: true }>(`/api/channels/${id}/test`, { method: "POST" }),
   deleteChannel: (id: string) => request<void>(`/api/channels/${id}`, del),
+  // What uses a channel, and moving or copying those uses to another one.
+  channelUsage: (id: string) => request<ChannelUsage>(`/api/channels/${id}/usage`),
+  moveChannelUses: (id: string, input: ChannelMoveInput) => request<ChannelMoveResult>(`/api/channels/${id}/move`, json(input)),
 
   // Phones running the Android app (routes/app.ts).
   appDevices: () => request<AppDevice[]>("/api/app/devices"),
