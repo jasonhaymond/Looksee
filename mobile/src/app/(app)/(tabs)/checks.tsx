@@ -84,6 +84,7 @@ export default function Checks() {
         onPress: () => router.push({ pathname: "/checks/bulk-settings", params: { ids: selected.join(",") } }),
       },
       { label: "Add alert rule…", onPress: () => router.push({ pathname: "/checks/bulk-alert", params: { ids: selected.join(",") } }) },
+      { label: "Add to template…", help: "Copy these checks into a new or existing template.", onPress: () => router.push({ pathname: "/checks/add-to-template", params: { ids: selected.join(",") } }) },
       {
         label: "Set interval…",
         onPress: async () => {

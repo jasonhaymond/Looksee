@@ -7,6 +7,44 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [5.12.0] - 2026-11-29
+
+### Added
+
+- **Templates for every kind of check** (Monitoring → Templates, and Templates in the
+  Android app's More tab). A template is a list of checks you can create on many
+  endpoints or sites in one go. Applying one is a one-time copy: changing the template
+  later doesn't change checks already created from it. Checks an endpoint already has
+  are skipped, and the result lists what was created or skipped and why. Created checks
+  are tagged `template:<name>`.
+  - **Built-in starters**: Linux server, Windows server, Windows PC or laptop, Mac,
+    Network device (no agent), Website and Internet connection. They're read-only;
+    Copy one to change it.
+  - **Server role and security baselines** are listed and applied from the same page.
+  - **Your own templates**: build one check by check with the normal check form (with
+    "Target the endpoint it's applied to" filling in `{{address}}`), save an endpoint's
+    checks as a template, or copy a built-in one.
+  - **Suggested from your setup**: when two or more endpoints share at least three
+    identical checks that no single template already holds, Looksee offers them as a
+    template.
+  - **Add to template…** on a check's page, in its panel, and in the Checks page's
+    Actions menu (dashboard and Android app). The endpoint's name and address become
+    `{{endpoint}}` and `{{address}}`, so the template works on other endpoints; the
+    check itself isn't changed.
+- Passwords and tokens in a template are write-only, like on checks: shown masked,
+  kept on the server, and used when the template is applied.
+- Calculated and anomaly checks can't go in a template, because they point at specific
+  other checks.
+
+### Changed
+
+- The menu's "SNMP templates" entry is now **Templates**; SNMP device templates are a
+  tab on that page.
+
+### Database
+
+- Migration `0031_v5_12_check_templates` adds the `check_templates` table. Additive only.
+
 ## [5.11.1] - 2026-11-29
 
 ### Fixed

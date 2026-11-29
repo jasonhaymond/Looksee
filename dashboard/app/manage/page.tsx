@@ -23,6 +23,7 @@ import { CheckForm, TypePicker } from "../components/CheckForm";
 import { CheckDetail, displayStatus } from "../components/CheckDetail";
 import { AddToGroupDialog } from "../components/NodeViews";
 import { BulkSettingsDialog } from "../components/BulkSettingsDialog";
+import { AddToTemplateDialog } from "../components/TemplateDialogs";
 import { AlertOptions, BulkBar, Button, Checkbox, ConfirmDialog, EmptyState, FilterChip, Modal, MultiFilter, MultiPicker, PromptDialog, SortHead, SortPicker, StatusBadge, Tags, alertRulePayload, availableOnly, emptyAlertOptions, inputClass, relativeTime, useSelection, useToast, type BulkAction, type FilterOption } from "../components/ui";
 import { runInBackground } from "../lib/background";
 import { pollEvery } from "../lib/poll";
@@ -45,6 +46,7 @@ type Dialog =
   | { kind: "duplicate" }
   | { kind: "group" }
   | { kind: "settings" }
+  | { kind: "template" }
   | null;
 
 /** A saved grouping choice, or undefined when what's stored isn't one. */
@@ -247,6 +249,7 @@ export default function ChecksPage() {
     { group: "Organize", key: "move", label: "Move to site…", run: () => prompt({ title: "Move to site", label: "Site", options: siteOptions, action: "move", param: "siteId" }) },
     { group: "Organize", key: "endpoint", label: "Set endpoint…", run: () => prompt({ title: "Set endpoint", label: "Endpoint", options: endpointOptions, action: "set_endpoint", param: "endpointId" }) },
     { group: "Organize", key: "group", label: "Add to group…", run: () => setDialog({ kind: "group" }) },
+    { group: "Organize", key: "template", label: "Add to template…", hint: "Copy these checks into a new or existing template", run: () => setDialog({ kind: "template" }) },
     { group: "Organize", key: "dup", label: "Duplicate…", hint: "Copy to the same or other sites/endpoints", run: () => setDialog({ kind: "duplicate" }) },
     { group: "Schedule", key: "probe", label: "Run from…", run: () => prompt({ title: "Run from", label: "Where ping/TCP/HTTP/DNS/TLS checks run", options: [{ value: "", label: "Looksee engine" }, ...endpoints.map((h) => ({ value: h.id, label: `Agent on ${h.name}` }))], action: "set_probe_endpoint", param: "endpointId" }) },
     { group: "Schedule", key: "interval", label: "Interval…", run: () => prompt({ title: "Set check interval", label: "Seconds between checks", type: "number", initial: "60", action: "set_interval", param: "seconds", asNumber: true }) },
@@ -533,6 +536,16 @@ export default function ChecksPage() {
           onDone={() => {
             toast.show(`Added ${sel.ids.length} check(s) to the group.`);
             setDialog(null);
+          }}
+        />
+      )}
+      {dialog?.kind === "template" && (
+        <AddToTemplateDialog
+          checkIds={sel.ids}
+          onClose={() => setDialog(null)}
+          onDone={(message) => {
+            setDialog(null);
+            toast.show(message);
           }}
         />
       )}

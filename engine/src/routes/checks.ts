@@ -17,6 +17,9 @@ import { checks, checkResults, checkDependencies, alertRules, maintenanceWindows
 import { CHECK_TYPE_META, COLLECTOR_CHECK_TYPES, isCheckType, ENDPOINT_SCOPED_CHECK_TYPES, PINNABLE_CHECK_TYPES } from "../db/checkTypes.js";
 import { requireAuth } from "../middleware/auth.js";
 import { MASK, SECRET_KEYS, maskCheck, mergeSecrets } from "../lib/secrets.js";
+// {{endpoint}}, {{address}} and {{site}} in a batch-created check's name and
+// settings are filled in per target (lib/placeholders.ts).
+import { fillPlaceholders } from "../lib/placeholders.js";
 import { runOneCheck } from "../services/scheduler.js";
 import { queueCollectorJob, runsOnCollector, siteCollectorFor } from "../services/sites.js";
 import { browseSnmp } from "../services/probes/snmp.js";
@@ -30,7 +33,7 @@ import { logger } from "../lib/logger.js";
 import { alertEvents } from "../db/schema.js";
 import { editOwnExclude, exclusionsFor } from "../services/exclusions.js";
 import { excludeItems } from "../services/probes/exclude.js";
-import { deleteOwn, own, setOwn } from "../lib/own.js";
+import { deleteOwn, setOwn } from "../lib/own.js";
 import { isUuid } from "../lib/ids.js";
 
 export const checksRouter = Router();
@@ -196,16 +199,6 @@ checksRouter.post("/", async (req, res) => {
   if (rule) await createAlertRule(check.id, rule);
   res.status(201).json(maskCheck(check));
 });
-
-// {{endpoint}} (the device; {{host}} is its pre-5.0 name), {{address}} and
-// {{site}} in the name or any text setting are filled in per target, so one
-// form can create "ping <each endpoint>".
-function fillPlaceholders<T>(value: T, vars: Record<string, string>): T {
-  if (typeof value === "string") return value.replace(/\{\{\s*(host|address|endpoint|site)\s*\}\}/g, (_m, k: string) => own(vars, k) ?? "") as T;
-  if (Array.isArray(value)) return value.map((v) => fillPlaceholders(v, vars)) as T;
-  if (value && typeof value === "object") return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, fillPlaceholders(v, vars)])) as T;
-  return value;
-}
 
 // POST /api/checks/batch
 // { type, name, config, intervalSeconds, retryIntervalSeconds, enabled, tags,

@@ -17,7 +17,7 @@ const SECTIONS: { title: string; items: Item[] }[] = [
       { label: "Maintenance windows", sub: "Planned quiet times, one-off or repeating", href: "/maintenance", icon: "construct-outline" },
       { label: "Exclusion lists", sub: "Items many checks ignore", href: "/exclusions", icon: "eye-off-outline" },
       { label: "Discovery", sub: "Scan a network and add what's found", href: "/discovery", icon: "search-outline" },
-      { label: "SNMP templates", sub: "Ready-made checks for network devices", href: "/snmp-templates", icon: "hardware-chip-outline" },
+      { label: "Templates", sub: "Sets of checks to give an endpoint in one step (SNMP too)", href: "/templates", icon: "copy-outline" },
     ],
   },
   {

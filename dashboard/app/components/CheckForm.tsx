@@ -1,11 +1,16 @@
 // The form for creating and editing checks: type picker, the type's own
 // settings (with Advanced ones folded away), targets (one check per endpoint
 // or site), schedule, alerting, and the SNMP walk browser with OID names.
+//
+// Template mode (onTemplateItem given): the same settings, but for one check
+// in a check template (Templates page). There are no targets, alerts,
+// dependencies or tags; saving hands the item back instead of creating a
+// check. An endpoint can be picked only to fill the inventory pickers.
 
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { api, type Channel, type Check, type Site, type Endpoint, type EndpointDetail, type EndpointInventory, type MetricDef, type OidInfo, type WalkRow } from "../lib/api";
+import { api, type Channel, type Check, type CheckTemplateItem, type Site, type Endpoint, type EndpointDetail, type EndpointInventory, type MetricDef, type OidInfo, type WalkRow } from "../lib/api";
 import { CATEGORIES, CHECK_TYPES, TYPE_BY_KEY, defaultConfigFor, normalizeConfig, validateConfig, type Field } from "../lib/checkTypes";
 import { AlertOptions, Button, Label, Modal, MultiPicker, SortTh, alertRulePayload, emptyAlertOptions, inputClass, type AlertOptionsValue, type PickItem } from "./ui";
 import { useSort } from "../lib/useSort";
@@ -510,6 +515,8 @@ export function CheckForm({
   onSaved,
   onCancel,
   onChangeType,
+  templateItem,
+  onTemplateItem,
 }: {
   type: string;
   check?: Check;
@@ -519,21 +526,28 @@ export function CheckForm({
   channels?: Channel[];
   defaultSiteId?: string;
   defaultEndpointId?: string;
-  onSaved: (check: Check, created?: number) => void;
+  onSaved?: (check: Check, created?: number) => void;
   onCancel: () => void;
   onChangeType?: () => void;
+  // Template mode: the item being edited (null/undefined = a new one).
+  templateItem?: CheckTemplateItem | null;
+  // Template mode: receives the item when saved (no check is created).
+  onTemplateItem?: (item: Omit<CheckTemplateItem, "id"> & { id?: string }) => void;
 }) {
   const def = TYPE_BY_KEY.get(type)!;
-  const editing = Boolean(check);
-  const [name, setName] = useState(check?.name ?? "");
+  const tpl = Boolean(onTemplateItem);
+  // Template mode edits a single item like an existing check: one target at
+  // most (the optional preview endpoint), "saved" text on stored secrets.
+  const editing = Boolean(check) || (tpl && Boolean(templateItem));
+  const [name, setName] = useState(check?.name ?? templateItem?.name ?? "");
   const [siteId, setSiteId] = useState(check?.siteId ?? defaultSiteId ?? sites[0]?.id ?? "");
   const [endpointId, setEndpointId] = useState(check?.endpointId ?? defaultEndpointId ?? "");
   // Creating: several sites and/or endpoints at once.
   const [siteIds, setSiteIds] = useState<string[]>(defaultSiteId ? [defaultSiteId] : sites[0] ? [sites[0].id] : []);
   const [endpointIds, setEndpointIds] = useState<string[]>(defaultEndpointId ? [defaultEndpointId] : []);
   const [probeEndpointId, setProbeEndpointId] = useState(check?.probeEndpointId ?? "");
-  const [config, setConfig] = useState<Record<string, unknown>>(check ? { ...check.config } : defaultConfigFor(type));
-  const [interval, setIntervalSecs] = useState(String(check?.intervalSeconds ?? (type === "heartbeat" || type === "push_value" ? 3600 : (def.defaultInterval ?? 60))));
+  const [config, setConfig] = useState<Record<string, unknown>>(check ? { ...check.config } : templateItem ? { ...templateItem.config } : defaultConfigFor(type));
+  const [interval, setIntervalSecs] = useState(String(check?.intervalSeconds ?? templateItem?.intervalSeconds ?? (type === "heartbeat" || type === "push_value" ? 3600 : (def.defaultInterval ?? 60))));
   const [retry, setRetry] = useState(check?.retryIntervalSeconds != null ? String(check.retryIntervalSeconds) : "");
   const [enabled, setEnabled] = useState(check?.enabled ?? true);
   const [tags, setTags] = useState((check?.tags ?? []).join(", "));
@@ -547,7 +561,7 @@ export function CheckForm({
   const [walking, setWalking] = useState(false);
 
   const siteName = useMemo(() => new Map(sites.map((e) => [e.id, e.name])), [sites]);
-  const targetEndpointIds = editing ? (endpointId ? [endpointId] : []) : endpointIds;
+  const targetEndpointIds = editing || tpl ? (endpointId ? [endpointId] : []) : endpointIds;
   // The endpoint whose inventory feeds the pickers: the (first) chosen
   // endpoint — or, for a script run by another endpoint's agent, that agent's
   // endpoint, since the script has to be in *its* script_dir.
@@ -567,7 +581,7 @@ export function CheckForm({
   const basic = visibleFields.filter((f) => !f.advanced && f.kind !== "metric");
   const advanced = visibleFields.filter((f) => f.advanced);
   const otherChecks = useMemo(() => checks.filter((c) => c.id !== check?.id), [checks, check?.id]);
-  const multiTarget = !editing && (def.needsEndpoint ? endpointIds.length > 1 : endpointIds.length > 1 || (endpointIds.length === 0 && siteIds.length > 1));
+  const multiTarget = !editing && !tpl && (def.needsEndpoint ? endpointIds.length > 1 : endpointIds.length > 1 || (endpointIds.length === 0 && siteIds.length > 1));
   const multiField = Object.entries(multiValues).find(([, v]) => v.length > 1);
 
   const endpointItems: PickItem[] = endpoints.map((h) => ({ id: h.id, label: h.name, sub: [h.hostname, h.agentVersion ? `agent ${h.agentVersion}` : "no agent"].filter(Boolean).join(" · "), group: siteName.get(h.siteId) }));
@@ -577,6 +591,13 @@ export function CheckForm({
     e.preventDefault();
     setError(null);
     const normalized = normalizeConfig(type, config);
+    // Template mode: hand the item back; the template is saved as a whole.
+    if (onTemplateItem) {
+      const invalid = validateConfig(type, normalized) ?? (!name.trim() ? "Name is required." : null);
+      if (invalid) return setError(invalid);
+      onTemplateItem({ id: templateItem?.id, name: name.trim(), type, config: normalized, intervalSeconds: Number(interval) || undefined, note: templateItem?.note });
+      return;
+    }
     const pickedCheck = multiField ? { ...normalized, [multiField[0]]: multiField[1][0] } : normalized;
     const needTarget = editing
       ? (def.needsEndpoint && !endpointId ? "Choose the endpoint this check runs on." : null) ?? (!siteId ? "Choose a site." : null)
@@ -604,7 +625,7 @@ export function CheckForm({
     try {
       if (check) {
         const saved = await api.updateCheck(check.id, { ...common, name: name.trim(), siteId, endpointId: endpointId || null, config: normalized });
-        onSaved(saved);
+        onSaved?.(saved);
         return;
       }
       const targets = endpointIds.length ? endpointIds.map((id) => ({ endpointId: id })) : siteIds.map((id) => ({ siteId: id }));
@@ -620,7 +641,7 @@ export function CheckForm({
       }
       if (!created.length) throw new Error(errors[0] ?? "Nothing was created");
       if (errors.length) setError(`Created ${created.length}; skipped ${errors.length}: ${errors[0]}`);
-      onSaved(created[0], created.length);
+      onSaved?.(created[0], created.length);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Save failed");
     } finally {
@@ -647,12 +668,33 @@ export function CheckForm({
         )}
       </div>
 
-      <Section title={editing ? "Basics" : "Basics & where"}>
+      <Section title={editing || tpl ? "Basics" : "Basics & where"}>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <Label label="Name *" className="sm:col-span-2" help={!editing ? "With several endpoints or sites, {{endpoint}}, {{address}} and {{site}} are filled in for each one." : undefined}>
+          <Label label="Name *" className="sm:col-span-2" help={tpl ? "Applying puts the endpoint's (or site's) name in front, unless the name uses {{endpoint}}, {{address}} or {{site}} itself." : !editing ? "With several endpoints or sites, {{endpoint}}, {{address}} and {{site}} are filled in for each one." : undefined}>
             <input autoFocus={!editing} value={name} onChange={(e) => setName(e.target.value)} placeholder={multiTarget ? `e.g. ${def.label} — {{endpoint}}` : `e.g. ${def.label} — office router`} className={inputClass} />
           </Label>
-          {editing ? (
+          {tpl ? (
+            <>
+              <Label label="Fill pickers from endpoint (optional)" className="sm:col-span-2" help="Only so the service, disk and log pickers can list what that endpoint has. The template isn't tied to it. Use {{address}} wherever the endpoint's address should go; it's filled in when the template is applied.">
+                <select value={endpointId} onChange={(e) => setEndpointId(e.target.value)} className={inputClass}>
+                  <option value="">None</option>
+                  {endpoints.map((h) => (
+                    <option key={h.id} value={h.id}>
+                      {h.name}
+                    </option>
+                  ))}
+                </select>
+              </Label>
+              {addressFields.length > 0 && (
+                <p className="text-xs text-[var(--muted)] sm:col-span-2">
+                  <button type="button" className="underline" onClick={() => addressFields.forEach((f) => set(f.key, f.key === "url" ? "https://{{address}}/" : "{{address}}"))}>
+                    Target the endpoint it&apos;s applied to
+                  </button>{" "}
+                  ({addressFields.map((f) => f.label).join(", ")} → {"{{address}}"}).
+                </p>
+              )}
+            </>
+          ) : editing ? (
             <>
               <Label label="Site" help="The group / network this check belongs to.">
                 <select value={siteId} onChange={(e) => setSiteId(e.target.value)} className={inputClass}>
@@ -701,7 +743,7 @@ export function CheckForm({
               )}
             </>
           )}
-          {def.remoteProbe && (
+          {def.remoteProbe && !tpl && (
             <Label label="Run from" help="The engine itself, or an endpoint's agent — for targets only reachable from inside that endpoint's network.">
               <select value={probeEndpointId} onChange={(e) => setProbeEndpointId(e.target.value)} className={inputClass}>
                 <option value="">Looksee engine</option>
@@ -713,7 +755,7 @@ export function CheckForm({
               </select>
             </Label>
           )}
-          {def.otherAgent && (
+          {def.otherAgent && !tpl && (
             <Label label="Run by" help="Normally the endpoint's own agent. Pick another endpoint's agent to run the script there instead — for a device that can't run the agent itself (a printer, a NAS, an appliance). The script must be in that agent's script_dir; the result still belongs to this check's endpoint.">
               <select value={probeEndpointId} onChange={(e) => setProbeEndpointId(e.target.value)} className={inputClass}>
                 <option value="">The endpoint&apos;s own agent</option>
@@ -747,7 +789,7 @@ export function CheckForm({
                 items={f.suggest ? inventoryItems(f.suggest, host, inv) : []}
                 checks={otherChecks}
                 editing={editing}
-                multi={!editing}
+                multi={!editing && !tpl}
                 picked={multiValues[f.key] ?? []}
                 onPick={(ids) => setMultiValues((m) => ({ ...m, [f.key]: ids }))}
                 endpointName={host?.name}
@@ -756,7 +798,7 @@ export function CheckForm({
           ))}
           {SNMP_TYPES.has(type) && (
             <div className="sm:col-span-2">
-              <Button disabled={!config.host} onClick={() => setWalking(true)} className="text-xs">
+              <Button disabled={!config.host || String(config.host).includes("{{")} onClick={() => setWalking(true)} className="text-xs">
                 Walk this device…
               </Button>
               <span className="ml-2 text-xs text-[var(--muted)]">See every value it exposes and pick an OID.</span>
@@ -785,13 +827,17 @@ export function CheckForm({
               <FieldInput field={f} value={config[f.key]} onChange={(v) => set(f.key, v)} items={[]} checks={otherChecks} editing={editing} multi={false} picked={[]} onPick={() => undefined} />
             </div>
           ))}
+          {!tpl && (
           <Label label="Retry every (seconds) while failing" help="Re-check sooner while the check isn't up, so recoveries and N-in-a-row alerts land faster. Blank = normal interval.">
             <input type="number" min={5} value={retry} onChange={(e) => setRetry(e.target.value)} className={inputClass} />
           </Label>
+          )}
           {/* Read by the engine's services/timeouts.ts: a timeout warns until it has happened this many times in a row. */}
           <Label label="Timeouts in a row before down" help="A check that gets no answer in time (no reply, timed out) shows WARN first — often the machine running it was just busy. It goes DOWN after this many timeouts in a row. 1 = down at the first timeout. Blank = 3.">
             <input type="number" min={1} max={20} value={own(config, "timeoutsBeforeDown") == null ? "" : String(own(config, "timeoutsBeforeDown"))} onChange={(e) => set("timeoutsBeforeDown", e.target.value === "" ? undefined : Number(e.target.value))} placeholder="3" className={inputClass} />
           </Label>
+          {!tpl && (
+            <>
           <Label label="Tags" help="Comma-separated. Filter and bulk-select by tag on the Checks page.">
             <input value={tags} onChange={(e) => setTags(e.target.value)} placeholder="core, lan, backups" className={inputClass} />
           </Label>
@@ -817,10 +863,12 @@ export function CheckForm({
             <input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} className="h-4 w-4 accent-[var(--accent)]" />
             Enabled
           </label>
+            </>
+          )}
         </div>
       </Section>
 
-      {!editing && (
+      {!editing && !tpl && (
         <Section title="Alerts" defaultOpen={channels.length > 0}>
           <p className="mb-2 text-xs text-[var(--muted)]">Pick channels to add an alert rule to {multiTarget || multiField ? "every check created" : "this check"}. Leave none ticked for no alerts — the check still shows on the dashboard.</p>
           <AlertOptions channels={channels} value={alert} onChange={setAlert} />
@@ -833,7 +881,7 @@ export function CheckForm({
           Cancel
         </Button>
         <Button variant="primary" type="submit" disabled={saving}>
-          {saving ? "Saving…" : editing ? "Save changes" : multiTarget || multiField ? "Create checks" : "Create check"}
+          {tpl ? (templateItem ? "Update check in template" : "Add to template") : saving ? "Saving…" : check ? "Save changes" : multiTarget || multiField ? "Create checks" : "Create check"}
         </Button>
       </div>
 

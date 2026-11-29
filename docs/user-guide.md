@@ -52,7 +52,9 @@ two-factor, IP restriction, attack alerts), [windows-agent-security.md](windows-
 5. [Sites and locations](#sites)
 6. [Groups](#groups)
 7. [Exclusions](#exclusions)
-8. [SNMP templates](#snmp-templates)
+8. [Templates](#templates)
+   - [Adding an existing check to a template](#adding-an-existing-check-to-a-template)
+   - [SNMP device templates](#snmp-templates)
 9. [Multiple sites](#multiple-sites)
 10. [Discovery](#discovery)
 11. [Heartbeats and pushed values](#heartbeats-and-pushed-values)
@@ -104,7 +106,7 @@ The **sidebar** on the left has two parts. The top lists the pages:
 | Section | Pages |
 |---|---|
 | Overview | Dashboards (the home page) |
-| Monitoring | Checks, Endpoints, Sites & locations, Groups, Discovery, SNMP templates |
+| Monitoring | Checks, Endpoints, Sites & locations, Groups, Discovery, Templates |
 | Alerting | Alert history, Channels, Maintenance, Exclusions |
 | Insights | SLA reports, Traps & syslog, Top talkers, Status pages |
 | System | Security, Watchdog, Data retention, Backups, Logs, Help & user guide |
@@ -986,11 +988,101 @@ up within about a minute, on the agent's next configuration refresh).
 Exclusions affect what a check *sees*. To leave a whole result out of uptime and SLA
 figures after the fact, see [Leaving results out of statistics](#leaving-results-out-of-statistics).
 
+## Templates
+
+A template is a set of checks you give to an endpoint, or a site, in one step: everything
+a Linux server should have, or the checks you always put on a web server. Templates can
+hold any kind of check: agent health, services, logs, network, websites, SNMP and so on.
+Open **Monitoring → Templates**. The page has four groups:
+
+- **Suggested from your setup.** When several endpoints already share at least three
+  identical checks, Looksee offers them as a template, for example "Ubuntu checks shared
+  by web1, web2". Click **Save as template…**, name it, and save. **Dismiss** hides a
+  suggestion in this browser.
+- **Your templates.** These are the ones you made: by hand, by copying, from an
+  endpoint's checks, or from a suggestion. You can **Apply…**, **Copy**, **Edit** or
+  **Delete** each one.
+- **Built-in.** These are ready-made starters: Linux server, Windows server, Windows PC
+  or laptop, Mac, Network device (no agent), Website, and Internet connection. They
+  can't be changed. **Copy** one to make your own version.
+- **Server roles and security baselines.** These cover web, database, DNS, mail, file
+  server, domain controller, hypervisor, Docker host, backup and print server, plus
+  Windows, Linux and macOS security. They look at what each endpoint runs and add only
+  the checks that fit, so they have no fixed list. They're also shown on each endpoint's
+  **Suggested checks** tab.
+
+**Placeholders.** `{{address}}` in a template is replaced with each endpoint's address
+(its hostname, or its LAN IP), `{{endpoint}}` with its name and `{{site}}` with its
+site's name. Checks are named "<endpoint>: <check>" unless the check's name uses a
+placeholder itself.
+
+**Applying is a one-time copy.** The checks it creates are ordinary checks. You can
+change them one by one, and editing or deleting the template later doesn't touch them.
+Applying the same template twice doesn't create duplicates: a check the endpoint
+already has is skipped.
+
+**To apply a template:**
+
+1. Click **Apply…** on the template.
+2. Tick one or more **Endpoints**. Templates marked **works on sites too** (for example
+   Internet connection) can also go on **Sites**. A site only gets the checks that don't
+   need an endpoint.
+3. Untick any checks you don't want, and optionally open **Alerts** to give every new
+   check an alert rule.
+4. Click **Apply**. The result lists, for each endpoint or site, how many checks were
+   created and which were skipped and why ("already has this check", "needs an
+   endpoint").
+
+**Check:** the new checks appear on the Checks page and on each endpoint's page, and
+report within one interval.
+
+**To make your own template:**
+
+1. Click **+ New template** (or **Copy** an existing one, which opens the copy for
+   editing).
+2. Give it a name. Click **+ Add a check**, pick the check type, and fill it in on the
+   same form as a normal check. Where the endpoint's address goes, type `{{address}}`
+   (the form's **Target the endpoint it's applied to** link fills it in). **Fill
+   pickers from endpoint** only lets the service, disk and log pickers list what one
+   endpoint has; the template isn't tied to that endpoint.
+3. Add more checks the same way. Click **Edit** on a check to change it, or **Remove**
+   to take it out.
+4. Click **Save template**.
+
+**To save an endpoint's checks as a template:** click **Save an endpoint's checks…** on
+the Templates page, or **Save this endpoint's checks as a template…** on the endpoint's
+**Suggested checks** tab. Choose the endpoint, untick any checks to leave out, name the
+template and save. The endpoint's name and address become `{{endpoint}}` and
+`{{address}}`. Calculated-value and anomaly checks are left out, because they watch
+other specific checks.
+
+**Credentials.** A template saved from real checks keeps their passwords, tokens and
+SNMP keys, so applying it works straight away. Like check settings, they're never shown
+again: the Templates page shows `••••••••`, and editing a template keeps them unless you
+type a new value.
+
+### Adding an existing check to a template
+
+1. Open the check (click it on the Checks page or an endpoint's page).
+2. Click **Add to template…**.
+3. Choose **A new template…** and type its name, or pick one of your templates.
+4. Click **Create template** or **Add to template**.
+
+**Check:** the template on the Templates page now lists the check. The check itself
+doesn't change. Its endpoint's name and address become placeholders, so the template
+works on other endpoints. A check that's already in the template isn't added twice.
+
+**Several at once:** on the Checks page, tick the checks, then choose **Actions → Add to
+template…**. The checks can come from different endpoints: each one's own name and
+address become placeholders.
+
 ## SNMP templates
 
 An SNMP template is a set of SNMP checks for one kind of device — "everything I check on
 a Brother printer", "the usual UPS checks". Apply it to a device and Looksee creates
-every check at once, with your thresholds. **Monitoring → SNMP templates** has:
+every check at once, with your thresholds. It's applied with the device's SNMP version
+and credentials, which is why SNMP templates have their own tab: **Monitoring →
+Templates → SNMP device templates**. It has:
 
 - **Built-in** templates: printers (any brand, plus HP, Brother, Canon, Ricoh, Xerox,
   Kyocera, Lexmark, Epson, Konica Minolta, Sharp, OKI, Samsung and Toshiba with their own

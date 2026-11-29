@@ -21,7 +21,7 @@ export const NAV: NavGroup[] = [
       { href: "/sites", label: "Sites & locations", hint: "Networks, grouped by place" },
       { href: "/groups", label: "Groups", hint: "Your own sets, by hand or by filter" },
       { href: "/discovery", label: "Discovery", hint: "Scan a subnet for devices" },
-      { href: "/snmp-templates", label: "SNMP templates", hint: "Sets of SNMP checks for a kind of device" },
+      { href: "/templates", label: "Templates", hint: "Sets of checks to give an endpoint in one step" },
     ],
   },
   {

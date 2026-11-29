@@ -15,6 +15,7 @@ import { typeLabel } from "../lib/checkTypes";
 import { AlertRuleManager } from "./AlertRuleManager";
 import { CheckForm } from "./CheckForm";
 import { Button, SortTh, StatusBadge, relativeTime } from "./ui";
+import { AddToTemplateButton } from "./TemplateDialogs";
 import { useSort } from "../lib/useSort";
 import { own } from "../lib/own";
 
@@ -468,6 +469,8 @@ export function CheckDetail({
               {running ? "Running…" : "Run now"}
             </Button>
             <Button onClick={async () => (await api.updateCheck(check.id, { enabled: !check.enabled }), onChanged())}>{check.enabled ? "Disable" : "Enable"}</Button>
+            {/* Copies this check into a new or existing template (Templates page). */}
+            <AddToTemplateButton checkIds={[check.id]} />
           </div>
           {latestDetails != null && (
             <div>

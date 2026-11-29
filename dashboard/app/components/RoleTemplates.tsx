@@ -16,6 +16,8 @@ import { useCallback, useEffect, useState } from "react";
 import { api, type Endpoint, type RoleTemplate } from "../lib/api";
 import { typeLabel } from "../lib/checkTypes";
 import { Button } from "./ui";
+import Link from "next/link";
+import { SaveChecksAsTemplateDialog } from "./TemplateDialogs";
 
 /**
  * The template list for one endpoint. Detected roles first.
@@ -27,6 +29,7 @@ export function RoleTemplates({ host, onApplied }: { host: Endpoint; onApplied: 
   const [templates, setTemplates] = useState<RoleTemplate[] | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
   const load = useCallback(() => api.roleTemplates(host.id).then(setTemplates), [host.id]);
   useEffect(() => {
     load();
@@ -39,6 +42,25 @@ export function RoleTemplates({ host, onApplied }: { host: Endpoint; onApplied: 
     <div className="space-y-2 border-t border-[var(--border)] pt-3 text-sm">
       <p className="font-medium">Templates</p>
       <p className="text-xs text-[var(--muted)]">Ready-made sets of checks for what this endpoint does. &ldquo;Looks like&rdquo; means its agent found the matching software; any template can be applied anyway.</p>
+      {/* Your own and the starter templates live on the Templates page; this endpoint's checks can become one. */}
+      <p className="flex flex-wrap gap-3 text-xs">
+        <Link href="/templates" className="underline">
+          Your templates and more…
+        </Link>
+        <button className="underline" onClick={() => setSaving(true)}>
+          Save this endpoint&apos;s checks as a template…
+        </button>
+      </p>
+      {saving && (
+        <SaveChecksAsTemplateDialog
+          endpointId={host.id}
+          onClose={() => setSaving(false)}
+          onSaved={(t) => {
+            setSaving(false);
+            setMessage(`Saved the template “${t.name}”.`);
+          }}
+        />
+      )}
       {message && <p className="text-xs text-[var(--up)]">{message}</p>}
       <ul className="space-y-1.5">
         {sorted.map((t) => (

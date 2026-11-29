@@ -926,6 +926,24 @@ export const snmpTemplates = pgTable("snmp_templates", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+// Your own check templates: a named set of checks of any type (agent,
+// network, website, SNMP…) applied to endpoints or sites in one step
+// (services/checkTemplates.ts, routes/templates.ts). Built-in starter and
+// server-role templates live in code, not here. Each item is
+// { id, name, type, config, intervalSeconds?, note? }; {{endpoint}},
+// {{address}} and {{site}} in its name or settings are filled in when it's
+// applied. Item configs can hold credentials (copied from an endpoint's
+// checks); the API masks them on every read, like check secrets. Applying
+// copies the checks once — later template edits don't change them.
+export const checkTemplates = pgTable("check_templates", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  name: text("name").notNull(),
+  description: text("description"),
+  items: jsonb("items").$type<Record<string, unknown>[]>().notNull().default([]),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 // Reusable exclusion lists: items (mount points, interface names, message
 // texts, service names, …) that checks should ignore, kept in one place and
 // applied to every check — or only to the checks of chosen groups — whose

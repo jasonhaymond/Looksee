@@ -110,6 +110,8 @@ export default function CheckDetail() {
           }} />
           <Button small icon="create-outline" title="Edit" onPress={() => router.push({ pathname: "/checks/edit", params: { id: check.id } })} />
           <Button small title="Edit on several…" onPress={() => router.push({ pathname: "/checks/bulk-settings", params: { ids: check.id } })} />
+          {/* Copies this check into a new or existing template (Templates screen). */}
+          <Button small title="Add to template…" onPress={() => router.push({ pathname: "/checks/add-to-template", params: { ids: check.id } })} />
           <Button small title="Duplicate" onPress={() => act("dup", () => api.bulkChecks([check.id], "duplicate"), "Duplicated: the copy is named \"(copy)\" and keeps the alert rules")} />
           <Button small variant="danger" title="Delete" onPress={() => confirm("Delete this check?", "Its history and alert rules are deleted too. This can't be undone.", () => void act("del", async () => {
             await api.deleteCheck(check.id);

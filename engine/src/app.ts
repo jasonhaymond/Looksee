@@ -43,6 +43,7 @@ import { groupsRouter } from "./routes/groups.js";
 import { treeRouter } from "./routes/tree.js";
 import { exclusionsRouter } from "./routes/exclusions.js";
 import { snmpTemplatesRouter } from "./routes/snmpTemplates.js";
+import { templatesRouter } from "./routes/templates.js";
 import { securityRouter } from "./routes/security.js";
 import { watchdogRouter } from "./routes/watchdog.js";
 import { retentionRouter } from "./routes/retention.js";
@@ -102,6 +103,8 @@ app.use("/api/groups", groupsRouter);
 app.use("/api/tree", treeRouter);
 app.use("/api/exclusion-lists", exclusionsRouter);
 app.use("/api/snmp-templates", snmpTemplatesRouter);
+// Check templates of any type: starter, server-role and your own (routes/templates.ts).
+app.use("/api/templates", templatesRouter);
 app.use("/api/security", securityRouter);
 app.use("/api/watchdog", watchdogRouter);
 app.use("/api/retention", retentionRouter);

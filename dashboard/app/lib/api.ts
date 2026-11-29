@@ -489,6 +489,19 @@ export type RoleTemplate = { id: string; label: string; kind: "role" | "security
 // A suggested check for a site, possibly for one of its endpoints.
 export type SiteSuggestion = Suggestion & { endpointId?: string | null };
 
+// ---- Check templates (engine routes/templates.ts) ----
+// One check a template creates. {{endpoint}}, {{address}} and {{site}} in its
+// name or settings are filled in when it's applied. Credentials in config
+// come back masked (••••••••); sending the mask back keeps the stored value.
+export type CheckTemplateItem = { id: string; name: string; type: string; config: Record<string, unknown>; intervalSeconds?: number; note?: string };
+// starter: built in, fixed checks. role: built in, adapts to each endpoint
+// (no fixed list, so items is empty). custom: your own.
+export type CheckTemplate = { id: string; name: string; description: string | null; kind: "starter" | "role" | "custom"; items: CheckTemplateItem[]; needsEndpoint: boolean; builtIn: boolean; updatedAt?: string };
+// A template Looksee suggests from checks several endpoints already share.
+export type LearnedTemplate = { key: string; suggestedName: string; endpoints: { id: string; name: string }[]; items: { name: string; type: string }[]; sourceEndpointId: string; checkIds: string[] };
+// What applying did on one endpoint or site.
+export type TemplateApplyResult = { created: number; results: { target: string; endpointId: string | null; siteId: string | null; created: number; skipped: { name: string; reason: string }[]; error?: string }[] };
+
 // ---- SNMP templates (routes/snmpTemplates.ts) ----
 // One check a template creates (mirrors the snmp check's settings).
 export type SnmpTemplateItem = {
@@ -845,6 +858,17 @@ export const api = {
   siteSuggestions: (siteId: string) => request<SiteSuggestion[]>(`/api/sites/${siteId}/suggestions`),
   applySiteSuggestions: (siteId: string, keys: string[], alertRule?: AlertRulePayload | null) => request<{ created: number }>(`/api/sites/${siteId}/suggestions/apply`, json({ keys, alertRule })),
 
+  // Check templates of any type (routes/templates.ts).
+  checkTemplates: () => request<CheckTemplate[]>("/api/templates"),
+  learnedTemplates: () => request<LearnedTemplate[]>("/api/templates/learned"),
+  createCheckTemplate: (input: { name: string; description?: string | null; items: Omit<CheckTemplateItem, "id">[] | CheckTemplateItem[] }) => request<CheckTemplate>("/api/templates", json(input)),
+  updateCheckTemplate: (id: string, input: { name?: string; description?: string | null; items?: CheckTemplateItem[] }) => request<CheckTemplate>(`/api/templates/${encodeURIComponent(id)}`, patch(input)),
+  copyCheckTemplate: (id: string, name?: string) => request<CheckTemplate>(`/api/templates/${encodeURIComponent(id)}/copy`, json({ name })),
+  deleteCheckTemplate: (id: string) => request<void>(`/api/templates/${encodeURIComponent(id)}`, del),
+  templateFromEndpoint: (input: { endpointId: string; name: string; description?: string | null; checkIds?: string[] }) => request<{ template: CheckTemplate; skipped: { name: string; reason: string }[] }>("/api/templates/from-endpoint", json(input)),
+  templateFromChecks: (input: { checkIds: string[]; name: string; description?: string | null }) => request<{ template: CheckTemplate; skipped: { name: string; reason: string }[] }>("/api/templates/from-checks", json(input)),
+  addChecksToTemplate: (id: string, checkIds: string[]) => request<{ template: CheckTemplate; added: number; skipped: { name: string; reason: string }[] }>(`/api/templates/${encodeURIComponent(id)}/add-checks`, json({ checkIds })),
+  applyCheckTemplate: (id: string, input: { targets: ({ endpointId: string } | { siteId: string })[]; itemIds?: string[]; alertRule?: AlertRulePayload | null }) => request<TemplateApplyResult>(`/api/templates/${encodeURIComponent(id)}/apply`, json(input)),
   // SNMP templates (routes/snmpTemplates.ts).
   snmpTemplates: () => request<SnmpTemplate[]>("/api/snmp-templates"),
   createSnmpTemplate: (input: Omit<SnmpTemplate, "id" | "builtIn">) => request<SnmpTemplate>("/api/snmp-templates", json(input)),

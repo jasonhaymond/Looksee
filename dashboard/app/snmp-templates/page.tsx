@@ -130,11 +130,17 @@ export default function SnmpTemplatesPage() {
   return (
     <main className="mx-auto max-w-5xl p-4 sm:p-6">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-lg font-medium">SNMP templates</h1>
+        <h1 className="text-lg font-medium">Templates</h1>
         <Button variant="primary" onClick={() => setEditing("new")}>
           + New template
         </Button>
       </div>
+      <nav className="mb-3 flex gap-4 border-b border-[var(--border)] text-sm">
+        <Link href="/templates" className="pb-1.5 text-[var(--muted)] hover:text-[var(--text)]">
+          Check templates
+        </Link>
+        <span className="-mb-px border-b-2 border-[var(--accent)] pb-1.5 font-medium">SNMP device templates</span>
+      </nav>
       <PageHelp anchor="snmp-templates">
         A template is a set of SNMP checks for one kind of device. Apply it to a device and Looksee creates every check at once, with your thresholds. Start from a built-in one (copy it to change it), or build your own from OIDs — the walk browser in any SNMP check shows what a device offers, with names and readable values.
       </PageHelp>

@@ -18,6 +18,7 @@ import { displayStatus, Details, DetailsToggle, Remediation, ResultFull } from "
 import { RecoveryUrl, ResolveButton } from "../../components/CheckRecovery";
 import { ExclusionsApplied } from "../../components/ExclusionsApplied";
 import { BulkSettingsDialog } from "../../components/BulkSettingsDialog";
+import { AddToTemplateButton } from "../../components/TemplateDialogs";
 import { LineChart, StatusStrip } from "../../components/Charts";
 import { Button, EmptyState, Label, Modal, SortTh, StatusBadge, inputClass, relativeTime, useToast } from "../../components/ui";
 import { useSort } from "../../lib/useSort";
@@ -137,11 +138,11 @@ export default function CheckPage() {
         {host ? ` / ${host.name}` : ""}
       </div>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
+        <div className="flex min-w-0 items-center gap-3">
           <StatusBadge status={displayStatus(check)} />
           <h1 className="text-xl font-semibold">{check.name}</h1>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Button
             disabled={running}
             onClick={async () => {
@@ -161,6 +162,8 @@ export default function CheckPage() {
           </Button>
           <ResolveButton check={check} onDone={loadCheck} />
           <Button onClick={async () => (await api.updateCheck(check.id, { enabled: !check.enabled }), loadCheck())}>{check.enabled ? "Disable" : "Enable"}</Button>
+          {/* Copies this check into a new or existing template (Templates page). */}
+          <AddToTemplateButton checkIds={[check.id]} />
         </div>
       </div>
 
