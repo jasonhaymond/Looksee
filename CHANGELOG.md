@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [5.11.1] - 2026-11-29
+
+### Fixed
+
+- **The Android app closed when an endpoint's page was opened** if nobody was signed
+  in to that device, which is the usual state of a headless Linux server such as
+  the Looksee server itself. The agent sent its signed-in users list as `null` instead of
+  an empty list, and the app's endpoint screen expected a list. The app now treats a
+  missing list as "none", and the agent (from 5.11.1) always sends a list. Older agents
+  still send `null`, which the app, dashboard and engine all handle.
+
+### Added
+
+- **A crashed screen no longer closes the Android app.** If a signed-in screen hits an
+  error while drawing, it shows "This screen hit a problem" with the error text and
+  buttons to try again or go back. The rest of the app keeps working.
+
 ## [5.11.0] - 2026-11-28
 
 ### Added

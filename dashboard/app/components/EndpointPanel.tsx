@@ -276,7 +276,8 @@ function Overview({ detail }: { detail: EndpointDetail }) {
       {s.mem && <MemoryDetail mem={s.mem} os={detail.os} />}
       {s.disks && s.disks.length > 0 && <FilesystemsTable disks={s.disks} />}
       {s.net && s.net.length > 0 && <InterfacesTable net={s.net} />}
-      {s.users?.detail && s.users.sessions?.length > 0 && <SessionsTable sessions={s.users.sessions} />}
+      {/* The detailed table only when the agent sent detail and at least one session (sessions can be null). */}
+      {s.users?.detail && s.users.sessions && s.users.sessions.length > 0 && <SessionsTable sessions={s.users.sessions} />}
 
       <div className="grid grid-cols-2 gap-x-6 gap-y-1 text-xs sm:grid-cols-3">
         <span>Firewall on: {yes(s.firewall?.enabled)}</span>

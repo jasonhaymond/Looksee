@@ -144,7 +144,9 @@ function Snapshot({ endpoint }: { endpoint: EndpointDetail }) {
       {s.temps?.length ? <KeyValue label="Temperatures" value={s.temps.slice(0, 6).map((t) => `${t.sensor} ${t.celsius}°C`).join(", ")} /> : null}
       {s.smart?.some((d) => d.passed === false) ? <Note tone="warn">{`Disk health: ${s.smart.filter((d) => d.passed === false).map((d) => d.device).join(", ")} failing SMART`}</Note> : null}
       {s.firewall ? <KeyValue label="Firewall" value={s.firewall.enabled ? "on" : "OFF"} /> : null}
-      {s.users ? <KeyValue label="Signed-in users" value={s.users.sessions.map((u) => u.user).join(", ") || "none"} /> : null}
+      {/* sessions is null, not [], when nobody is signed in to a Linux/macOS
+          device (agents before 5.11.1 send it that way), so treat missing as none. */}
+      {s.users ? <KeyValue label="Signed-in users" value={(s.users.sessions ?? []).map((u) => u.user).join(", ") || "none"} /> : null}
     </Card>
   );
 }

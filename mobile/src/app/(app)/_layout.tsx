@@ -7,10 +7,16 @@
 // Android 13+'s notification permission, then (with an explanation first) to
 // leave Looksee out of battery saving so the connection survives the phone
 // sleeping. Both can be changed later in Settings.
+//
+// It also exports ErrorBoundary: if any signed-in screen hits an error while
+// drawing (for example data shaped differently than expected), Expo Router
+// shows that instead of the whole app closing, with the error text and a
+// button to try the screen again or go back.
 
 import { useEffect } from "react";
 import { Alert, PermissionsAndroid, Platform } from "react-native";
-import { Stack } from "expo-router";
+import { Stack, router, type ErrorBoundaryProps } from "expo-router";
+import { Button, ButtonRow, Card, Note, Screen, T } from "../../components/ui";
 import * as Storage from "../../lib/storage";
 import * as Stream from "../../../modules/looksee-stream";
 import { useTheme } from "../../lib/theme";
@@ -46,5 +52,29 @@ export default function AppLayout() {
     >
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
     </Stack>
+  );
+}
+
+/**
+ * Shown in place of a signed-in screen that crashed while drawing (Expo
+ * Router renders this when a screen under this layout throws). Without it,
+ * one bad screen closes the whole app.
+ *
+ * @param error what went wrong (its message is shown, so it can be reported)
+ * @param retry draws the screen again
+ */
+export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
+  return (
+    <Screen>
+      <Card title="This screen hit a problem">
+        <T>Something on this screen couldn't be shown. The rest of Looksee still works.</T>
+        <Note tone="warn">{error.message}</Note>
+        <T size="s" muted>If it keeps happening, send this message to whoever looks after your Looksee server.</T>
+        <ButtonRow>
+          <Button small variant="primary" title="Try again" onPress={() => void retry()} />
+          <Button small title="Go back" onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))} />
+        </ButtonRow>
+      </Card>
+    </Screen>
   );
 }

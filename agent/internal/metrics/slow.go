@@ -291,8 +291,19 @@ func (s *SlowCollector) collectSessions() {
 		}
 	}
 	s.mu.Lock()
-	s.users = &Users{Count: len(sessions), Sessions: sessions, Detail: detail}
+	s.users = newUsers(sessions, detail)
 	s.mu.Unlock()
+}
+
+// newUsers builds the "users" part of the report from the signed-in
+// sessions. Sessions is always a list, never nil: Go writes a nil slice as
+// JSON null, and clients reading "sessions" expect a list (the Android app
+// crashed on null when nobody was signed in to a Linux device).
+func newUsers(sessions []Session, detail bool) *Users {
+	if sessions == nil {
+		sessions = []Session{}
+	}
+	return &Users{Count: len(sessions), Sessions: sessions, Detail: detail}
 }
 
 // ---- temperatures, fans, battery ----

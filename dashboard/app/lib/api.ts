@@ -197,7 +197,8 @@ export type EndpointSnapshot = {
   encryption?: { enabled: boolean; detail?: string } | null;
   defender?: { enabled: boolean; realtime: boolean; signatureAgeDays: number } | null;
   time?: { offsetMs?: number; synced?: boolean } | null;
-  users?: { count: number; detail?: boolean; sessions: EndpointSession[] };
+  // sessions is null (not []) from agents before 5.11.1 when nobody is signed in.
+  users?: { count: number; detail?: boolean; sessions: EndpointSession[] | null };
   listening?: { port: number; proto: string; process?: string }[];
   availableContainers?: string[];
 };
