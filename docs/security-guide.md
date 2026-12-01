@@ -218,6 +218,27 @@ by type, warnings/info, or a search over IP, path, browser and detail; click an 
 see only its events. Events are kept for 180 days (`SECURITY_EVENT_RETENTION_DAYS` in
 `engine/.env`).
 
+**Scanner/exploit probes are explained.** Each probe's Detail says what was probed for
+and what the attacker is trying to do with it, naming the known vulnerability where
+there is one — for example:
+
+| Path requested | Detail shown |
+|---|---|
+| `/.env` | Environment file (.env) — looking for a leftover .env file, which usually holds database passwords, API keys and other secrets in plain text. |
+| `/vendor/phpunit/…/eval-stdin.php` | PHPUnit eval-stdin (CVE-2017-9841) — exploiting a PHP testing tool left on a server: it runs any PHP code sent to it… |
+| `/remote/fgt_lang?…` | Fortinet SSL-VPN file read (CVE-2018-13379) — … leaking usernames and plain-text passwords. |
+
+It also says when the probe **sent data** (a POST rather than a GET — an actual exploit
+attempt, not just a look) and, when the request's User-Agent names a known scanning tool
+(Nuclei, Nikto, sqlmap, ZGrab…), which one — including whether it's an internet-wide
+survey (Censys, Shodan…) that scans every address rather than you specifically. Under
+the Detail, the path and the full User-Agent are shown. In the Android app, tap an event
+to see all of this. The full list of recognised probes is `SCAN_SIGNATURES` in
+`engine/src/services/security.ts`.
+
+When the **Vulnerability scanner** rule fires, its notification lists every distinct
+path that address tried in the rule's window (up to 15), each with its explanation.
+
 ## Getting the real client IP behind a proxy
 
 Blocks, the allowlist, lockouts, "new IP" and the log all depend on Looksee knowing the

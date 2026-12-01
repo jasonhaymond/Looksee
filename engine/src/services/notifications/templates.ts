@@ -98,19 +98,60 @@ export const DEFAULT_TEMPLATES: Required<Record<(typeof ALERT_EVENTS)[number], R
   },
 };
 
+// An invisible zero-width space: splitting a sequence with it stops chat apps
+// recognising the sequence, while the text reads (and prints) the same.
+const ZWSP = "\u200B";
+
+/**
+ * Makes text that came from outside Looksee safe to drop into a chat
+ * message: it can no longer ping a whole channel or show a disguised link.
+ *
+ * Protects against: an unauthenticated attacker putting text into a
+ * notification — a probed URL path, the email typed on the sign-in page,
+ * a syslog line or web page an alert quotes — that Discord or Teams would
+ * render as a mass mention or a "[Reset your password](https://evil…)"
+ * phishing link. Breaks (with a zero-width space):
+ *   - "](" — the middle of a markdown link [text](url);
+ *   - "][" and "]:" — a reference-style link, "[text][1]" plus a line
+ *     "[1]: https://evil…";
+ *   - "@everyone" / "@here" — Discord's mass mentions;
+ *   - "<" before a letter or one of @ # ! & — Discord user/role/channel
+ *     mentions (<@123>, <@&456>, <#789>), Slack's <!channel>, and Slack /
+ *     Google Chat disguised links "<https://evil|Reset your password>"
+ *     (reachable when a generic webhook channel posts to those services).
+ * Only those sequences change; other text, including plain URLs (which show
+ * as what they are), is left alone, so the same text is still fine in
+ * email and plain-text channels. Called on alert template values (render)
+ * and on whole security notifications (security.ts notifySecurity), whose
+ * fixed wording contains none of these sequences.
+ *
+ * @param text the untrusted text
+ * @returns the same text with those sequences broken up
+ */
+export function defangChat(text: string): string {
+  return text
+    .replace(/\]([([:])/g, `]${ZWSP}$1`) // "](", "][", "]:" e.g. "[click](https://x)", "[click][1]", "[1]: https://x"
+    .replace(/@(everyone|here)/gi, `@${ZWSP}$1`) // e.g. "@everyone"
+    .replace(/<([@#!&a-z])/gi, `<${ZWSP}$1`); // e.g. "<@123>", "<!channel>", "<https://x|click>"
+}
+
 /**
  * Fills a template's {{name}} placeholders from the alert's context. The
  * regex matches "{{", optional spaces, a word (letters, digits, _), optional
  * spaces and "}}" — e.g. "{{ check }}". Unknown names become empty text;
  * `own` reads only the context's own fields, so a template can't reach
  * JavaScript's built-in object properties (e.g. "{{constructor}}").
+ * Each filled-in value goes through defangChat (the template itself does
+ * not), so a check result quoting attacker-controlled text can't add a
+ * disguised link or a mass mention, while formatting you write in your own
+ * templates still works.
  *
  * @param template the title or body template
  * @param ctx the values to fill in
  * @returns the finished text, tidied (see below)
  */
 export function render(template: string, ctx: Partial<AlertContext>): string {
-  const out = template.replace(/\{\{\s*(\w+)\s*\}\}/g, (_m, name: string) => String(own(ctx as Record<string, unknown>, name) ?? ""));
+  const out = template.replace(/\{\{\s*(\w+)\s*\}\}/g, (_m, name: string) => defangChat(String(own(ctx as Record<string, unknown>, name) ?? "")));
   // Tidy what an empty variable leaves behind: an "Endpoint: " with nothing after
   // it, and the " · " separators around it. A line that ends up empty this
   // way is dropped; deliberate blank lines are kept.

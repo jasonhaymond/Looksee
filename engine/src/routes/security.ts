@@ -12,7 +12,7 @@ import { ipBlocks, securityEvents, securityRules, securitySettings, sessions, tr
 import { requireAuth, sessionToken } from "../middleware/auth.js";
 import { clientIp, ipInList, parseIpOrCidr } from "../lib/ipMatch.js";
 import { sessionId } from "../lib/session.js";
-import { SECURITY_EVENT_KINDS, blockIp, getSecuritySettings, invalidateSecurityCache, notifySecurity, recordSecurityEvent } from "../services/security.js";
+import { SECURITY_EVENT_KINDS, blockIp, explainScan, getSecuritySettings, invalidateSecurityCache, notifySecurity, recordSecurityEvent } from "../services/security.js";
 import { own } from "../lib/own.js";
 
 export const securityRouter = Router();
@@ -102,7 +102,10 @@ securityRouter.get("/events", async (req, res) => {
     )
     .orderBy(desc(securityEvents.createdAt))
     .limit(limit);
-  res.json(rows);
+  // Scanner probes logged before they carried an explanation get one worked
+  // out from their path now (the stored row isn't changed). The method
+  // wasn't stored, so it's left out of these.
+  res.json(rows.map((r) => (r.kind === "scan_probe" && !r.detail && r.path ? { ...r, detail: explainScan(r.path, r.userAgent) } : r)));
 });
 
 // ---- rules -------------------------------------------------------------

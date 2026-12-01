@@ -214,8 +214,10 @@ export default function Security() {
         <Chips>
           {[1, 24, 168].map((h) => <Chip key={h} label={h === 1 ? "1 h" : h === 24 ? "24 h" : "7 d"} on={hours === h} onPress={() => setHours(h)} />)}
         </Chips>
+        {/* Rows show two lines; tapping one shows everything recorded
+            (scanner probes carry a few sentences on what the attack was after). */}
         {data.events.length === 0 ? <Empty>Nothing recorded.</Empty> : data.events.map((e) => (
-          <Row key={e.id} title={kindLabel.get(e.kind) ?? e.kind} subtitle={[dateTime(e.createdAt), e.ip, e.detail].filter(Boolean).join(" · ")} left={<T size="s" bold color={e.severity === "critical" ? colors.down : e.severity === "warn" ? colors.warn : colors.muted} style={{ width: 40 }}>{e.severity.toUpperCase().slice(0, 4)}</T>} />
+          <Row key={e.id} onPress={() => tell(kindLabel.get(e.kind) ?? e.kind, [dateTime(e.createdAt), e.ip && `From ${e.ip}`, e.path && `Path: ${e.path}`, e.detail, e.userAgent && `Browser/tool: ${e.userAgent}`].filter(Boolean).join("\n\n"))} title={kindLabel.get(e.kind) ?? e.kind} subtitle={[dateTime(e.createdAt), e.ip, e.detail].filter(Boolean).join(" · ")} left={<T size="s" bold color={e.severity === "critical" ? colors.down : e.severity === "warn" ? colors.warn : colors.muted} style={{ width: 40 }}>{e.severity.toUpperCase().slice(0, 4)}</T>} />
         ))}
       </Card>
       {prompt}

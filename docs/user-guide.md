@@ -1321,6 +1321,16 @@ licenses left, a sensor). The URL is the only credential — keep it private, or
 | Webhook | Any service that takes a JSON POST: Discord (default body), ntfy, Gotify, Home Assistant, your own. `{{message}}` in the body is replaced with the alert text; `{{title}}`, `{{check}}`, `{{status}}` and `{{url}}` work too. |
 | Notifications | One channel for every browser where push is on and every phone signed in to the [Android app](#android-app), including ones added later. Nothing to set on the channel: in each browser click **Enable push** at the bottom of the sidebar (on an iPhone, add the dashboard to the home screen first); on Android phones, sign in on the app. You can also tick **Notifications** directly when setting up an alert rule; that creates this channel for you. |
 
+**Links and mentions from outside text are switched off.** Alerts and security notices can
+quote text Looksee didn't write: a check result, a syslog line, the address a scanner
+probed, the email someone typed on the sign-in page. So that nobody can use that text to
+ping `@everyone` or slip a disguised link (`[Reset your password](https://…)`) into your
+Discord or Teams channel, Looksee breaks those sequences up with an invisible character —
+the text reads the same. Formatting you write in your own message templates still works.
+A Discord webhook using the default body is also sent with mentions turned off
+(`"allowed_mentions": {"parse": []}`); if you write your own body for Discord, add that
+field to it for the same protection.
+
 Each channel's **Manage** menu has **Send a test alert** (sends a sample alert through
 exactly the path a real one takes — do this after adding any channel), **Edit message
 templates…**, **Replace settings…** (saved URLs and tokens are never shown again, so

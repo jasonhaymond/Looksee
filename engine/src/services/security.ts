@@ -13,7 +13,7 @@ import { buildList, clientIp, ipInList, listHas } from "../lib/ipMatch.js";
 import { logger } from "../lib/logger.js";
 import { sendEmail } from "./notifications/email.js";
 import { deliverText } from "./alerting.js";
-import { alertTime, dashboardUrl, withTime } from "./notifications/templates.js";
+import { alertTime, dashboardUrl, defangChat, withTime } from "./notifications/templates.js";
 import { own } from "../lib/own.js";
 
 export type SecuritySettings = typeof securitySettings.$inferSelect;
@@ -204,14 +204,44 @@ async function evaluateRules(kind: string, ip: string | null, detail?: string) {
     }
     logger.warn("security", `Security rule "${rule.name}" fired (${n} × ${rule.kinds.join("/")} in ${rule.windowMinutes} min, ip ${ip ?? "any"})`, `Security rule "${rule.name}" fired.${action}`, { ip, rule: rule.id });
     if (rule.notify) {
+      // For scanner probes, list everything this address tried in the
+      // window (not just the latest), so the notification says what the
+      // scanner was after.
+      const tried = kind === "scan_probe" && rule.perIp && ip ? await probesFrom(ip, since) : "";
       await notifySecurity(
         `Security: ${rule.name}${ip && rule.perIp ? ` from ${ip}` : ""}`,
-        `${rule.name}: ${n} event(s) in the last ${rule.windowMinutes} minute(s).\nLatest: ${what}${ip ? ` from ${ip}` : ""}${detail ? ` — ${detail}` : ""}.${action}\n\nReview it on the Security page: ${dashboardUrl()}/security`
+        `${rule.name}: ${n} event(s) in the last ${rule.windowMinutes} minute(s).\nLatest: ${what}${ip ? ` from ${ip}` : ""}${detail ? ` — ${detail}` : ""}${detail?.endsWith(".") ? "" : "."}${action}${tried}\n\nReview it on the Security page: ${dashboardUrl()}/security`
       );
     }
   }
 }
 const lastFired = new Map<string, number>();
+
+/**
+ * A plain-text list of the scanner probes one address made since a time:
+ * each distinct path it requested and what that probe is for (the
+ * event's detail, from explainScan), newest first, at most 15 lines so a
+ * scanner that tried hundreds of paths can't make a huge email.
+ *
+ * @param ip the scanner's address
+ * @param since the start of the rule's window
+ * @returns the list with a heading, or "" if nothing was found
+ */
+async function probesFrom(ip: string, since: Date): Promise<string> {
+  const rows = await db
+    .select({ path: securityEvents.path, detail: securityEvents.detail })
+    .from(securityEvents)
+    .where(and(eq(securityEvents.kind, "scan_probe"), eq(securityEvents.ip, ip), gte(securityEvents.createdAt, since)))
+    .orderBy(sql`${securityEvents.createdAt} desc`)
+    .limit(200);
+  // One line per distinct path (a scanner often repeats itself).
+  const seen = new Map<string, string>();
+  for (const r of rows) if (r.path && !seen.has(r.path)) seen.set(r.path, r.detail ?? "");
+  if (!seen.size) return "";
+  const lines = [...seen].slice(0, 15).map(([path, d]) => `• ${path}${d ? `\n  ${d}` : ""}`);
+  const more = seen.size > 15 ? `\n…and ${seen.size - 15} more on the Security page.` : "";
+  return `\n\nWhat it tried:\n${lines.join("\n")}${more}`;
+}
 
 /**
  * Sends a security notification (a fired security rule, a lockout…): by
@@ -220,11 +250,17 @@ const lastFired = new Map<string, number>();
  * zone, like every other alert. Delivery failures are logged, never thrown,
  * so a broken channel can't stop the security handling that called this.
  *
+ * The title and body go through defangChat first: they quote text an
+ * attacker chose without signing in (a probed path, the email typed on the
+ * sign-in page, an X-Forwarded-For address), which Discord or Teams would
+ * otherwise render as an @everyone ping or a disguised phishing link.
+ *
  * @param title the subject / notification title
  * @param body the message text
  */
-export async function notifySecurity(title: string, rawBody: string) {
-  const body = withTime(rawBody, alertTime());
+export async function notifySecurity(rawTitle: string, rawBody: string) {
+  const title = defangChat(rawTitle);
+  const body = withTime(defangChat(rawBody), alertTime());
   const s = await getSecuritySettings();
   const to = s.notifyEmail || (await db.query.users.findFirst())?.email;
   if (to) await sendEmail({ to }, body, title).catch((err) => logger.error("security", `Security email failed: ${err instanceof Error ? err.message : String(err)}`, "A security notification email couldn't be sent — check SMTP settings on the Channels page."));
@@ -282,14 +318,111 @@ export async function adminEmail(): Promise<string | undefined> {
   return (await db.select({ email: users.email }).from(users).limit(1))[0]?.email;
 }
 
-// Known exploit/scanner paths — nothing in Looksee lives at any of these,
-// so a request for one is a probe, not a typo. Compared as plain text
-// (lower-case), so checking costs the same whatever a request sends.
-const SCAN_CONTAINS = ["/.env", "/.git", "/wp-login", "/wp-admin", "/wp-content", "/wp-includes", "xmlrpc.php", "/phpmyadmin", "/pma/", "/cgi-bin", "/actuator", "/server-status", "/vendor/phpunit", "/boaform", "/hnap1", "/.aws", "/admin.php", "/shell", "/.ds_store", "../", "%2e%2e", "/etc/passwd", "/owa/", "/remote/fgt_lang", "/geoserver", "/solr/", "/console/", "/manager/html"];
-const SCAN_ENDS = ["/config.json", ".php", ".asp", ".aspx", ".jsp"];
+// ---- scanner / exploit probes -------------------------------------------
+
+/**
+ * One known exploit or scanner target. Nothing in Looksee lives at any of
+ * these paths, so a request for one is a probe, not a typo.
+ *
+ * - `contains` / `endsWith`: plain lower-case text compared against the
+ *   requested URL (no regexes, so checking costs the same whatever a
+ *   request sends — an attacker can't make it slow).
+ * - `name`: what was probed for, in a few words.
+ * - `intent`: what the attacker is trying to achieve if the target existed,
+ *   in plain language, naming the well-known vulnerability where there is one.
+ */
+type ScanSignature = { contains?: string[]; endsWith?: string[]; name: string; intent: string };
+
+// Checked in order and the first match wins, so the specific ones (a named
+// product or CVE) come before the generic ones (any .php page, any "../").
+export const SCAN_SIGNATURES: ScanSignature[] = [
+  { contains: ["/.env"], name: "Environment file (.env)", intent: "Looking for a leftover .env file, which usually holds database passwords, API keys and other secrets in plain text." },
+  { contains: ["/.git"], name: "Git repository folder (.git)", intent: "Trying to download the site's source code and its history from an exposed .git folder, which can reveal passwords committed by mistake and how the app works." },
+  { contains: ["/.aws"], name: "AWS credentials file", intent: "Looking for Amazon Web Services access keys left on the web server, which would let the attacker use (and run up bills on) the cloud account." },
+  { contains: ["/.ds_store"], name: "macOS folder index (.DS_Store)", intent: "Reading a macOS metadata file that lists every file in a folder, to discover hidden files, backups and admin pages." },
+  { contains: ["/vendor/phpunit"], name: "PHPUnit eval-stdin (CVE-2017-9841)", intent: "Exploiting a PHP testing tool left on a server: it runs any PHP code sent to it, which means full control of the server." },
+  { contains: ["/remote/fgt_lang"], name: "Fortinet SSL-VPN file read (CVE-2018-13379)", intent: "Exploiting a FortiGate VPN flaw that reads the VPN's session file, leaking usernames and plain-text passwords." },
+  { contains: ["/boaform"], name: "Boa router admin form", intent: "Targeting a command-injection flaw in cheap routers and fibre modems (Boa web server) to take the device over and add it to a botnet such as Mirai." },
+  { contains: ["/hnap1"], name: "HNAP router interface (D-Link / Linksys)", intent: "Probing consumer routers' management protocol for login-bypass and command-injection flaws that IoT botnets use to take devices over." },
+  { contains: ["/geoserver"], name: "GeoServer (CVE-2024-36401)", intent: "Targeting GeoServer map servers, whose known flaw lets anyone run commands on the server without signing in." },
+  { contains: ["/solr/"], name: "Apache Solr admin API", intent: "Probing the Solr search server's admin interface, which has had remote-code-execution flaws (template injection, Log4Shell) and often has no password." },
+  { contains: ["/actuator"], name: "Spring Boot Actuator", intent: "Looking for Spring Boot's management endpoints, which when left open leak environment variables and secrets, give memory dumps, or allow running code." },
+  { contains: ["/manager/html"], name: "Apache Tomcat Manager", intent: "Trying default passwords (tomcat/tomcat, admin/admin) on Tomcat's manager page so it can upload a malicious app and take over the server." },
+  { contains: ["/console/"], name: "Java admin console (WebLogic, H2…)", intent: "Looking for a Java server admin console such as Oracle WebLogic's or the H2 database's, both known for remote-code-execution flaws." },
+  { contains: ["/owa/"], name: "Outlook Web Access (Microsoft Exchange)", intent: "Probing Exchange webmail for ProxyLogon/ProxyShell-type flaws (CVE-2021-26855, CVE-2021-34473) or to guess email passwords." },
+  { contains: ["/server-status"], name: "Apache server-status page", intent: "Reading Apache's status page, which can expose internal addresses, the URLs other visitors are opening, and server details." },
+  { contains: ["/cgi-bin"], name: "CGI scripts", intent: "Looking for old server scripts with command-execution flaws — Shellshock (CVE-2014-6271) or the Apache path flaw (CVE-2021-41773) — to run commands on the server." },
+  { contains: ["xmlrpc.php"], name: "WordPress XML-RPC", intent: "Abusing WordPress's remote-publishing interface to try hundreds of passwords per request, or to use the site to attack others (pingback)." },
+  { contains: ["/wp-login"], name: "WordPress login page", intent: "Checking whether this is a WordPress site so it can try to guess the admin password." },
+  { contains: ["/wp-admin", "/wp-content", "/wp-includes"], name: "WordPress files", intent: "Probing for WordPress and its plugins/themes, looking for versions with known flaws, an unfinished installer, or a previous attacker's backdoor." },
+  { contains: ["/phpmyadmin", "/pma/"], name: "phpMyAdmin", intent: "Looking for the phpMyAdmin database tool to try default or weak passwords and take over the database." },
+  { contains: ["/etc/passwd"], name: "System file read (/etc/passwd)", intent: "Trying to read the Linux user list — the standard test for whether a file-reading or path-traversal flaw works." },
+  { contains: ["../", "%2e%2e"], name: "Path traversal", intent: "Using ../ to climb out of the web folder and read files elsewhere on the server, such as passwords, keys or configuration." },
+  { contains: ["/shell"], name: "Web shell", intent: "Checking for a backdoor ('web shell') left by an earlier attacker, which would let it run commands on the server." },
+  { contains: ["/admin.php"], name: "Generic admin page", intent: "Hunting for an admin panel to try default or guessed passwords." },
+  { endsWith: ["/config.json"], name: "Configuration file", intent: "Looking for a config.json that may hold API keys, database passwords or cloud credentials." },
+  { endsWith: [".php"], name: "PHP page", intent: "Looksee has no PHP pages, so this is hunting for a vulnerable PHP app, an installer left behind, or a backdoor." },
+  { endsWith: [".asp", ".aspx"], name: "ASP / ASP.NET page", intent: "Looksee has no ASP pages, so this is hunting for a Microsoft IIS / ASP.NET app with known flaws, or a backdoor." },
+  { endsWith: [".jsp"], name: "Java Server Page", intent: "Looksee has no JSP pages, so this is hunting for a Java app server (Tomcat, WebLogic…) with known flaws, or a backdoor." },
+];
+
+// Well-known scanning tools, recognised from the User-Agent header (the
+// name a client sends about itself — trivially faked, so this is a hint,
+// never a reason to trust or distrust a request). `survey` marks
+// internet-wide research scanners that map every address on the internet
+// rather than targeting this server.
+const SCANNER_TOOLS: { match: string; name: string; survey?: boolean }[] = [
+  { match: "nuclei", name: "Nuclei (automated vulnerability scanner)" },
+  { match: "nikto", name: "Nikto (web vulnerability scanner)" },
+  { match: "sqlmap", name: "sqlmap (database-injection tool)" },
+  { match: "wpscan", name: "WPScan (WordPress scanner)" },
+  { match: "zgrab", name: "ZGrab (mass scanner)" },
+  { match: "masscan", name: "masscan (mass port scanner)" },
+  { match: "nmap", name: "Nmap (network scanner)" },
+  { match: "gobuster", name: "Gobuster (path guesser)" },
+  { match: "dirbuster", name: "DirBuster (path guesser)" },
+  { match: "ffuf", name: "ffuf (path guesser)" },
+  { match: "l9explore", name: "LeakIX (internet-wide leak scanner)", survey: true },
+  { match: "censys", name: "Censys (internet-wide survey)", survey: true },
+  { match: "shodan", name: "Shodan (internet-wide survey)", survey: true },
+  { match: "expanse", name: "Palo Alto Expanse (internet-wide survey)", survey: true },
+  { match: "internet-measurement", name: "internet-measurement.com (internet-wide survey)", survey: true },
+  { match: "python-requests", name: "a Python script" },
+  { match: "go-http-client", name: "a Go program" },
+  { match: "curl/", name: "curl (command-line tool)" },
+];
+
+/** The first signature matching a URL, or undefined if it isn't a known probe. */
+function matchScan(url: string): ScanSignature | undefined {
+  const u = url.toLowerCase();
+  return SCAN_SIGNATURES.find((s) => s.contains?.some((c) => u.includes(c)) || s.endsWith?.some((e) => u.endsWith(e)));
+}
 
 /** Whether a requested URL is a known exploit/scanner path. */
 export function looksLikeScan(url: string): boolean {
-  const u = url.toLowerCase();
-  return SCAN_CONTAINS.some((s) => u.includes(s)) || SCAN_ENDS.some((s) => u.endsWith(s));
+  return matchScan(url) !== undefined;
+}
+
+/**
+ * Explains a scanner probe in plain language, for the security log and the
+ * "Vulnerability scanner" notification: what was probed for, what the
+ * attacker is trying to do with it, whether it sent data (POST and friends
+ * mean an actual exploit attempt, not just a look) and, when its User-Agent
+ * names one, which scanning tool sent it.
+ *
+ * @param url the requested URL (path and query)
+ * @param userAgent the request's User-Agent header, if any
+ * @param method the HTTP method (GET, POST…), if known
+ * @returns the explanation, or null when the URL isn't a known probe
+ */
+export function explainScan(url: string, userAgent?: string | null, method?: string): string | null {
+  const sig = matchScan(url);
+  if (!sig) return null;
+  const parts = [`${sig.name} — ${sig.intent}`];
+  // Anything other than GET/HEAD sends a payload: an attack, not just a check.
+  if (method && !["GET", "HEAD"].includes(method.toUpperCase())) parts.push(`Sent as ${method.toUpperCase()} with data, so this was an actual exploit attempt, not just a look.`);
+  const ua = userAgent?.toLowerCase() ?? "";
+  const tool = ua ? SCANNER_TOOLS.find((t) => ua.includes(t.match)) : undefined;
+  if (tool) parts.push(`Sent by ${tool.name}${tool.survey ? " — these scan the whole internet, so it isn't aimed at you specifically" : ""}.`);
+  return parts.join(" ");
 }

@@ -7,6 +7,52 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [5.13.0] - 2026-12-01
+
+### Added
+
+- **Scanner probes say what the attack was after.** Each "Scanner/exploit probe" in the
+  security log now has a plain-language Detail: what was probed for and what the
+  attacker is trying to do with it, naming the known vulnerability where there is one
+  (for example *"Fortinet SSL-VPN file read (CVE-2018-13379) — … leaking usernames and
+  plain-text passwords"*). 28 kinds of probe are recognised, from `.env`/`.git` leaks
+  and WordPress password guessing to router botnet exploits, PHPUnit, Spring Actuator,
+  Tomcat Manager, Exchange, GeoServer, Solr, Shellshock, path traversal and web shells;
+  the most specific match wins.
+  - A probe that **sent data** (POST rather than GET) is called out as an actual exploit
+    attempt, not just a look.
+  - When the request names a known **scanning tool** in its User-Agent (Nuclei, Nikto,
+    sqlmap, ZGrab, WPScan…), the Detail says which; internet-wide surveys (Censys,
+    Shodan…) are marked as not aimed at you specifically. The dashboard shows the full
+    User-Agent under the path.
+  - The **Vulnerability scanner** rule's notification lists every distinct path the
+    address tried in the rule's window (up to 15), each with its explanation, instead of
+    only the latest one.
+  - Probes recorded before this version get their explanation when the log is shown
+    (worked out from the stored path; the stored rows aren't changed).
+  - Android app: tap any security log entry to see everything recorded for it (the list
+    shows two lines).
+
+### Security
+
+- **No more disguised links or @everyone pings from outside text in Discord and Teams.**
+  Security notices quote text anyone can send without signing in (the email typed on
+  the sign-in page, and now a probed path), and alerts can quote check results and
+  syslog lines. On Discord or Teams that text could render as a `@everyone` ping or a
+  phishing link such as `[Reset your password](https://…)`. Looksee now breaks up
+  markdown links (`](`, and reference-style `][` / `]:`), `@everyone`/`@here`,
+  `<@…>`/`<#…>`/`<!…>` mentions and Slack/Google Chat `<https://…|text>` links (a
+  generic webhook can post to those) in that text with an invisible zero-width space (in alert template values, custom webhook body values and whole
+  security notices), so the text reads the same but can't link or ping. Formatting
+  written in your own message templates is unchanged. Discord webhooks using the
+  default body are also sent with `allowed_mentions: {"parse": []}`, so Discord pings
+  nobody from them; a custom Discord body is sent as written. Found by the AI diff
+  review for this release; the sign-in email route predates 5.13.
+- **cross-spawn 7.0.6 → 7.1.2** in the engine, dashboard and Android app lockfiles
+  (GHSA-ghv9-86vm-4v8m, critical: command injection on Windows when spawning batch
+  files). Only build and dev tooling uses it (ESLint, the Expo CLI); nothing Looksee
+  runs on a server passes outside input to it.
+
 ## [5.12.0] - 2026-11-29
 
 ### Added

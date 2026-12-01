@@ -672,7 +672,7 @@ export default function SecurityPage() {
             </div>
           </div>
           <div className="mt-2">
-            <Toggle checked={s.detectScans} onChange={(v) => setDraft({ ...s, detectScans: v })} label="Detect vulnerability scanners" help="Requests for paths that only exist on other software (/.env, /wp-login.php, /phpmyadmin…) are logged as probes." />
+            <Toggle checked={s.detectScans} onChange={(v) => setDraft({ ...s, detectScans: v })} label="Detect vulnerability scanners" help="Requests for paths that only exist on other software (/.env, /wp-login.php, /phpmyadmin…) are logged as probes, each explained in the security log: what it was after, the known vulnerability it targets, and the scanning tool when it names one." />
           </div>
           <div className="mt-3 flex gap-2">
             <Button variant="primary" onClick={() => save({ notifyEmail: s.notifyEmail || null, notifyChannelIds: s.notifyChannelIds, detectScans: s.detectScans })}>
@@ -788,8 +788,12 @@ export default function SecurityPage() {
                       )}
                     </td>
                     <td className="px-2 py-1">
+                      {/* For scanner probes the detail is a plain explanation of
+                          what the probe was after (engine explainScan); the
+                          tool it identified itself as is shown below it. */}
                       {e.detail}
-                      {e.path && <span className="block font-mono text-[var(--muted)]">{e.path}</span>}
+                      {e.path && <span className="block break-all font-mono text-[var(--muted)]">{e.path}</span>}
+                      {e.kind === "scan_probe" && e.userAgent && <span className="block break-all text-[var(--muted)]">Sent by: {e.userAgent}</span>}
                     </td>
                   </tr>
                 ))}

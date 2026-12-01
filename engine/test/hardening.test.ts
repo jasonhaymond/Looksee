@@ -10,9 +10,11 @@ import { compileUserRegex } from "../src/lib/userRegex.js";
 import { existsIn, readTextIn, within, writeTextIn } from "../src/lib/safeFs.js";
 import { isUuid, stripMappedIp } from "../src/lib/ids.js";
 import { globMatch, nameExcluded } from "../src/services/probes/exclude.js";
-import { looksLikeScan } from "../src/services/security.js";
+import { SCAN_SIGNATURES, explainScan, looksLikeScan } from "../src/services/security.js";
 import { parsePrometheus } from "../src/services/probes/apps.js";
 import { isOid } from "../src/services/probes/mibs.js";
+import { defangChat, render } from "../src/services/notifications/templates.js";
+import { isDiscordWebhook, sendWebhook } from "../src/services/notifications/webhook.js";
 
 describe("prototype pollution", () => {
   // Proves a property name from data ("__proto__", "constructor") can't
@@ -112,5 +114,84 @@ describe("input shape checks", () => {
     expect(looksLikeScan("/static/../../etc/passwd")).toBe(true);
     expect(looksLikeScan("/api/checks")).toBe(false);
     expect(looksLikeScan("/manage")).toBe(false);
+  });
+
+  // Proves each probe is explained by the most specific match (a named
+  // product/CVE, not just "a .php page"), that a POST is called out as an
+  // actual exploit attempt, that known scanning tools are named from the
+  // User-Agent, and that normal paths get no explanation.
+  it("explains what each scanner probe is after", () => {
+    expect(explainScan("/wp-login.php")).toMatch(/^WordPress login page — .*guess the admin password/);
+    expect(explainScan("/vendor/phpunit/phpunit/src/Util/PHP/eval-stdin.php")).toMatch(/CVE-2017-9841/);
+    expect(explainScan("/static/../../etc/passwd")).toMatch(/^System file read/);
+    expect(explainScan("/remote/fgt_lang?lang=/../../../..//////////dev/cmdb/sslvpn_websession")).toMatch(/CVE-2018-13379/);
+    expect(explainScan("/random.php")).toMatch(/^PHP page/);
+    expect(explainScan("/.env", null, "GET")).not.toMatch(/exploit attempt/);
+    expect(explainScan("/boaform/admin/formLogin", null, "POST")).toMatch(/Sent as POST with data, so this was an actual exploit attempt/);
+    expect(explainScan("/.git/config", "Mozilla/5.0 (compatible; Nuclei - Open-source project)")).toMatch(/Sent by Nuclei/);
+    expect(explainScan("/.env", "Mozilla/5.0 zgrab/0.x")).toMatch(/ZGrab/);
+    expect(explainScan("/.env", "Mozilla/5.0 (compatible; CensysInspect/1.1)")).toMatch(/isn't aimed at you specifically/);
+    expect(explainScan("/api/checks")).toBeNull();
+    // Every signature has a name and an intent, so no probe is logged blank.
+    for (const s of SCAN_SIGNATURES) expect(s.name && s.intent && (s.contains?.length || s.endsWith?.length)).toBeTruthy();
+  });
+});
+
+describe("chat notification injection", () => {
+  // Proves attacker-chosen text (a probed path, a sign-in email, a quoted
+  // syslog line) can't become a disguised link or an @everyone ping in
+  // Discord/Teams, while the text still reads the same.
+  it("breaks disguised links and mentions in untrusted text", () => {
+    const out = defangChat("@everyone @here [Reset your password](https://evil.example) <@123> <@&456> <#789> <!channel>");
+    expect(out).not.toMatch(/\]\(/);
+    expect(out).not.toMatch(/@everyone|@here/i);
+    expect(out).not.toMatch(/<[@#!&]/);
+    // Only zero-width spaces were added: the visible text is unchanged.
+    expect(out.replace(/\u200B/g, "")).toBe("@everyone @here [Reset your password](https://evil.example) <@123> <@&456> <#789> <!channel>");
+    // Running it twice changes nothing more.
+    expect(defangChat(out)).toBe(out);
+    // Reference-style links ("[text][1]" + "[1]: url", Teams/CommonMark) and
+    // Slack / Google Chat links ("<url|text>", via a generic webhook) too.
+    const ref = defangChat("[Reset your password][1]\n[1]: https://evil.example <https://evil.example|Open Looksee>");
+    expect(ref).not.toMatch(/\]\[|\]:|<h/);
+    expect(ref.replace(/\u200B/g, "")).toBe("[Reset your password][1]\n[1]: https://evil.example <https://evil.example|Open Looksee>");
+    expect(defangChat(ref)).toBe(ref);
+  });
+
+  // Proves template values are neutralised but formatting written in the
+  // admin's own template (a real markdown link to Looksee) still works.
+  it("neutralises alert values, not the template", () => {
+    const out = render("[Open]({{url}}) {{check}}: {{message}}", { url: "https://looksee.example/checks/1", check: "web", message: "got [login](https://evil.example) @everyone" });
+    expect(out.startsWith("[Open](https://looksee.example/checks/1)")).toBe(true);
+    expect(out).not.toMatch(/\[login\]\(/);
+    expect(out).not.toMatch(/@everyone/);
+  });
+
+  // Proves a Discord webhook (default body) is sent with mentions switched
+  // off, so Discord won't ping anyone whatever the text says; and that only
+  // real Discord hosts count, not a look-alike path on another host.
+  it("switches off mentions for Discord webhooks", async () => {
+    expect(isDiscordWebhook("https://discord.com/api/webhooks/1/abc")).toBe(true);
+    expect(isDiscordWebhook("https://canary.discordapp.com/api/webhooks/1/abc")).toBe(true);
+    expect(isDiscordWebhook("https://evil.example/discord.com/api/webhooks/1")).toBe(false);
+    expect(isDiscordWebhook("https://discord.com.evil.example/api/webhooks/1")).toBe(false);
+    const sent: string[] = [];
+    const real = globalThis.fetch;
+    globalThis.fetch = (async (_url: unknown, init?: { body?: unknown }) => {
+      sent.push(String(init?.body));
+      return new Response(null, { status: 204 });
+    }) as typeof fetch;
+    try {
+      await sendWebhook({ url: "https://discord.com/api/webhooks/1/abc" }, "hi @everyone");
+      await sendWebhook({ url: "https://ntfy.example/topic" }, "line1\nline2");
+      await sendWebhook({ url: "https://example.com/hook", bodyTemplate: '{"text": "{{check}}"}' }, "m", { check: "[x](https://evil.example)" });
+    } finally {
+      globalThis.fetch = real;
+    }
+    expect(JSON.parse(sent[0])).toEqual({ content: "hi @everyone", allowed_mentions: { parse: [] } });
+    // Other webhooks keep the default body, still valid JSON.
+    expect(JSON.parse(sent[1])).toEqual({ content: "line1\nline2" });
+    // Values in a custom template are neutralised too.
+    expect(JSON.parse(sent[2]).text).not.toMatch(/\]\(/);
   });
 });

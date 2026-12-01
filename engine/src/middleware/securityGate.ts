@@ -10,7 +10,7 @@
 
 import type { NextFunction, Request, Response } from "express";
 import { buildList, clientIp, listHas } from "../lib/ipMatch.js";
-import { getSecuritySettings, isBlocked, looksLikeScan, recordSecurityEvent } from "../services/security.js";
+import { explainScan, getSecuritySettings, isBlocked, recordSecurityEvent } from "../services/security.js";
 
 // Machine-to-machine routes: agents, site collectors, heartbeat/push URLs,
 // the install scripts agents download, and public status pages. The IP
@@ -71,10 +71,13 @@ export async function securityGate(req: Request, res: Response, next: NextFuncti
 }
 
 // Runs after every route: anything that reached here matched nothing, and a
-// known exploit path is a probe worth counting.
+// known exploit path is a probe worth counting. The event's detail explains
+// what the probe was after (services/security.ts explainScan), so the
+// security log says more than just the path.
 export async function notFoundHandler(req: Request, res: Response) {
   const s = await getSecuritySettings();
-  if (s.detectScans && looksLikeScan(req.originalUrl)) await recordSecurityEvent("scan_probe", { req });
+  const explained = s.detectScans ? explainScan(req.originalUrl, req.get("user-agent"), req.method) : null;
+  if (explained) await recordSecurityEvent("scan_probe", { req, detail: explained });
   res.status(404).json({ error: "Not found" });
 }
 

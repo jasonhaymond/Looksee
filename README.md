@@ -3,7 +3,7 @@
 A self-hosted monitoring engine for LAN/WAN devices, services, and processes — simple to
 configure day-to-day, unlike Zabbix. See [`spec.md`](spec.md) for the full project spec.
 
-**Status**: v5.12.0 — 65 check types across the engine and agent (reachability, web,
+**Status**: v5.13.0 — 65 check types across the engine and agent (reachability, web,
 real-browser, DNS/DNSSEC, DNS zone history (by transfer or discovery, with a saved baseline), TLS, mail/SSH/LDAP/RDP, NTP/DHCP, databases, Prometheus,
 app integrations, SNMP with an OID dictionary, calculations and reusable templates,
 interface tables, printers, traps/syslog, Redfish/IPMI, Proxmox, VMware, Hyper-V,
@@ -27,10 +27,11 @@ connection to the server (no Google or other third-party push service). Built an
 verified end to end locally (see [`CHANGELOG.md`](CHANGELOG.md) for exactly what was
 tested how).
 
-**Current version: v5.12.0** — templates for every kind of check, not just SNMP:
-built-in starters, your own templates, suggestions learned from your setup, and
-"Add to template…" on any check, applied to many endpoints or sites at once; see
-[`CHANGELOG.md`](CHANGELOG.md#5120---2026-11-29) (5.11.1: the Android app no longer
+**Current version: v5.13.0** — each vulnerability-scanner probe in the security log
+explains what the attack was after (the known vulnerability, whether it sent an exploit,
+which scanning tool), and the scanner notification lists everything the address tried;
+see [`CHANGELOG.md`](CHANGELOG.md#5130---2026-12-01) (5.12.0: templates for every kind
+of check, applied to many endpoints or sites at once; 5.11.1: the Android app no longer
 closes on an endpoint with nobody signed in; 5.11.0: each channel lists every alert
 rule, security notification and watchdog that sends through it, with bulk move/copy to
 another channel; 5.10.0: every past result opens to its

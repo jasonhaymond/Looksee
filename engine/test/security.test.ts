@@ -158,6 +158,9 @@ describe("lockout, rules and blocking", () => {
     }
     const probes = await db.query.securityEvents.findMany({ where: eq(securityEvents.ip, scanner) });
     expect(probes.filter((e) => e.kind === "scan_probe").length).toBe(3);
+    // Each probe is logged with what it was after, not just its path.
+    expect(probes.find((e) => e.path === "/.env")?.detail).toMatch(/^Environment file/);
+    expect(probes.find((e) => e.path === "/phpmyadmin/index.php")?.detail).toMatch(/^phpMyAdmin/);
     expect((await request(app).get("/api/auth/me").set("X-Forwarded-For", scanner)).status).toBe(403);
   });
 
