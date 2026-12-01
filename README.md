@@ -3,7 +3,7 @@
 A self-hosted monitoring engine for LAN/WAN devices, services, and processes — simple to
 configure day-to-day, unlike Zabbix. See [`spec.md`](spec.md) for the full project spec.
 
-**Status**: v5.13.0 — 65 check types across the engine and agent (reachability, web,
+**Status**: v5.14.0 — 65 check types across the engine and agent (reachability, web,
 real-browser, DNS/DNSSEC, DNS zone history (by transfer or discovery, with a saved baseline), TLS, mail/SSH/LDAP/RDP, NTP/DHCP, databases, Prometheus,
 app integrations, SNMP with an OID dictionary, calculations and reusable templates,
 interface tables, printers, traps/syslog, Redfish/IPMI, Proxmox, VMware, Hyper-V,
@@ -27,10 +27,11 @@ connection to the server (no Google or other third-party push service). Built an
 verified end to end locally (see [`CHANGELOG.md`](CHANGELOG.md) for exactly what was
 tested how).
 
-**Current version: v5.13.0** — each vulnerability-scanner probe in the security log
-explains what the attack was after (the known vulnerability, whether it sent an exploit,
-which scanning tool), and the scanner notification lists everything the address tried;
-see [`CHANGELOG.md`](CHANGELOG.md#5130---2026-12-01) (5.12.0: templates for every kind
+**Current version: v5.14.0** — every check has a **Run it yourself** button with a
+ready-to-paste Linux, macOS or Windows script that repeats it by hand with all its
+settings (secrets asked for, never stored), plus a [by-hand reference](docs/manual-checks.md);
+see [`CHANGELOG.md`](CHANGELOG.md#5140---2026-12-01) (5.13.0: each vulnerability-scanner
+probe in the security log explains what the attack was after; 5.12.0: templates for every kind
 of check, applied to many endpoints or sites at once; 5.11.1: the Android app no longer
 closes on an endpoint with nobody signed in; 5.11.0: each channel lists every alert
 rule, security notification and watchdog that sends through it, with bulk move/copy to
@@ -207,9 +208,10 @@ Backups section for exactly what's been proven vs. still needs a first real run.
 - [`docs/plans/v5.8-android-app.md`](docs/plans/v5.8-android-app.md) — the Android app's design decisions
 - [`docs/deployment-guide.md`](docs/deployment-guide.md) — first deployment, updating (with upgrade notes per version) and rolling back, building and installing the Android app
 - [`docs/migration-guide.md`](docs/migration-guide.md) — moving an existing deployment to a new server
-- [`docs/user-guide.md`](docs/user-guide.md) — day-to-day usage: the Location → Site → Endpoint layout and sidebar, checks (adding to many endpoints, browsing what the agent found, duplicating, editing settings and exclusions on many at once, check pages, resolving and recovery, statistics exclusions, SNMP calculations, software and security checks), endpoints and inventory, suggestions and templates, sites and locations, groups, exclusions, SNMP templates, multiple sites, discovery, heartbeats, channels and templates, alerting and alert history, maintenance, reports, traps/syslog, top talkers, status pages, dashboards, security, watchdog and watchdog agents, themes, the Android app
+- [`docs/user-guide.md`](docs/user-guide.md) — day-to-day usage: the Location → Site → Endpoint layout and sidebar, checks (adding to many endpoints, browsing what the agent found, duplicating, editing settings and exclusions on many at once, check pages, resolving and recovery, running a check yourself, statistics exclusions, SNMP calculations, software and security checks), endpoints and inventory, suggestions and templates, sites and locations, groups, exclusions, SNMP templates, multiple sites, discovery, heartbeats, channels and templates, alerting and alert history, maintenance, reports, traps/syslog, top talkers, status pages, dashboards, security, watchdog and watchdog agents, themes, the Android app
 - [`docs/check-reference.md`](docs/check-reference.md) — every check type: what it watches, how it works, its value, and how to check the same thing by hand
 - [`docs/check-settings.md`](docs/check-settings.md) — every setting of every check type, with defaults (generated from the check form)
+- [`docs/manual-checks.md`](docs/manual-checks.md) — running any check by hand from a command line (Linux, macOS, Windows), with every setting — the same scripts as the **Run it yourself** button (generated from the code; also in the app's Help)
 - [`docs/patching.md`](docs/patching.md) — fixing updates and vulnerabilities that Windows Update, macOS updates or `apt upgrade` leave behind, per OS (also in the app's Help)
 - [`docs/plans/check-expansion.md`](docs/plans/check-expansion.md) — recommendations for further checks and templates (not built)
 - [`docs/security-guide.md`](docs/security-guide.md) — two-factor, lockouts, IP allowlist, new-IP confirmation, attack detection, hardening checklist, recovery

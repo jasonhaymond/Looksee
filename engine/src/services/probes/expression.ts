@@ -29,14 +29,16 @@ const FUNCTIONS: Record<string, { min: number; max: number; fn: (...a: number[])
 const MAX_LENGTH = 500;
 const MAX_DEPTH = 30;
 
-type Token = { kind: "num"; value: number } | { kind: "name"; value: string } | { kind: "op"; value: string };
+export type Token = { kind: "num"; value: number } | { kind: "name"; value: string } | { kind: "op"; value: string };
 
 /**
  * Splits an expression into tokens. Numbers may use a decimal point and an
  * exponent (1e6, 2.5E-3); names are letters, digits and underscores starting
  * with a letter or underscore; operators are + - * / % ^ ( ) and the comma.
+ * Also used by services/manual/expr.ts, so the "Run it yourself" scripts
+ * read an expression exactly as the engine does.
  */
-function tokenize(text: string): Token[] {
+export function tokenize(text: string): Token[] {
   const out: Token[] = [];
   let i = 0;
   // One character at a position ("" past the end).

@@ -94,7 +94,12 @@ const ctx = (state: Record<string, unknown> = {}) => ({ checkId: "", endpointId:
 type Rec = { name: string; type: string; value: string; ttl: number | null };
 const recordsOf = (out: { details?: unknown }) => (out.details as { records: Rec[] }).records;
 
-describe("DNS zone discovery (no transfer)", () => {
+// Each discovery run asks a fake DNS server about ~200 common names, and some
+// tests do five runs: about 2 s on an idle machine, but past vitest's default
+// 5 s when the whole suite runs at once. 30 s gives room without hiding a hang.
+const ZONE_TIMEOUT = { timeout: 30_000 };
+
+describe("DNS zone discovery (no transfer)", ZONE_TIMEOUT, () => {
   // Proves discovery finds the zone itself, common names, and a name only an
   // MX record points at — and reads more types than A (TXT at _dmarc) — but
   // not a name nobody listed or guessed; listing it as an extra name finds it.
@@ -189,7 +194,7 @@ describe("DNS zone discovery (no transfer)", () => {
   });
 });
 
-describe("DNS zone pinned baseline", () => {
+describe("DNS zone pinned baseline", ZONE_TIMEOUT, () => {
   // Proves a change keeps alerting run after run (with when it was first
   // seen and how many runs), is accepted after acceptAfterRuns runs, and
   // the zone then matches the baseline again.

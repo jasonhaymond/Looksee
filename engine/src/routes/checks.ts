@@ -1,7 +1,8 @@
 // API routes for checks: list, create (one or many targets at once), edit,
 // delete, bulk actions, run now, results and statistics, resolve, recovery
 // URLs, excluding results from statistics, what a check ignores, and the SNMP
-// walk browser with its OID dictionary. Bulk actions include editing the
+// walk browser with its OID dictionary, and "Run it yourself" scripts that
+// repeat a check by hand (GET /:id/manual). Bulk actions include editing the
 // settings (and own exclusion items) of the same kind of check on many
 // endpoints at once ("edit_settings").
 //
@@ -22,6 +23,7 @@ import { MASK, SECRET_KEYS, maskCheck, mergeSecrets } from "../lib/secrets.js";
 import { fillPlaceholders } from "../lib/placeholders.js";
 import { runOneCheck } from "../services/scheduler.js";
 import { queueCollectorJob, runsOnCollector, siteCollectorFor } from "../services/sites.js";
+import { manualScripts } from "../services/manual/index.js";
 import { browseSnmp } from "../services/probes/snmp.js";
 import { annotateWalk, searchOids } from "../services/probes/mibs.js";
 import { collectorJobs } from "../db/schema.js";
@@ -284,6 +286,78 @@ checksRouter.get("/:id", async (req, res) => {
     locationId: endpoint?.locationId ?? null,
     remediation: remediationFor({ type: check.type, status: check.lastStatus, message: check.lastMessage, config: check.config }),
   });
+});
+
+/**
+ * GET /api/checks/:id/manual — "Run it yourself": ready-to-paste scripts
+ * (Linux, macOS, Windows) that do what this check does with every setting
+ * applied, for the hidden panel on the check page (services/manual).
+ *
+ * Who can call it: any signed-in user — the same people who can open the
+ * check and already see its settings (requireAuth on this router).
+ *
+ * Security: the generator only ever sees the check's settings with every
+ * stored secret replaced by the mask (maskCheck), so no password, token or
+ * key can end up in a script even by mistake — the scripts ask for them
+ * when run. The push URL is included for heartbeat / push checks; the check
+ * page (GET /:id) already shows it to the same users.
+ *
+ * @returns { type, runOn, preferred, scripts: { linux|macos|windows: { script } | { unavailable } }, needs, notes, asks },
+ *   404 for an unknown check, or { available: false } for a type without an entry
+ */
+checksRouter.get("/:id/manual", async (req, res) => {
+  // Only well-formed IDs reach the database (a bad one is just "not found").
+  if (!isUuid(req.params.id)) {
+    res.status(404).json({ error: "Check not found" });
+    return;
+  }
+  const check = await db.query.checks.findFirst({ where: eq(checks.id, req.params.id) });
+  if (!check) {
+    res.status(404).json({ error: "Check not found" });
+    return;
+  }
+  const meta = isCheckType(check.type) ? CHECK_TYPE_META[check.type] : null;
+  // Where the check really runs, so the script is run in the same place: the
+  // endpoint (agent and report types), the agent it's pinned to, the site's
+  // collector, or the engine itself.
+  const endpointName = async (id: string | null | undefined) => (id ? await db.query.endpoints.findFirst({ where: eq(endpoints.id, id) }) : null);
+  const ownEndpoint = await endpointName(check.endpointId);
+  const pinned = await endpointName(check.probeEndpointId);
+  const collectorId = !pinned && meta?.executor === "engine" && !(meta as { local?: boolean }).local && (await runsOnCollector(check)) ? await siteCollectorFor(check.siteId) : null;
+  const collector = await endpointName(collectorId);
+  let runOn: string;
+  let host: typeof ownEndpoint = null;
+  if (meta?.executor === "agent" || meta?.executor === "report") {
+    host = pinned ?? ownEndpoint;
+    runOn = host ? `the endpoint ${host.name}${host.hostname && host.hostname !== host.name ? ` (${host.hostname})` : ""}, as root / Administrator like its agent` : "the endpoint the check belongs to";
+  } else if (pinned) {
+    host = pinned;
+    runOn = `${pinned.name}, whose agent runs this check`;
+  } else if (collector) {
+    host = collector;
+    runOn = `${collector.name}, this site's collector (it runs the check)`;
+  } else {
+    runOn = "the Looksee engine server, or any machine on the same network as it";
+  }
+  // The system to show first: the one the check runs on, when known (the
+  // engine runs on Linux).
+  const os = String(host?.os ?? "").toLowerCase();
+  const preferred = /windows/.test(os) ? "windows" : /mac|darwin|os x/.test(os) ? "macos" : "linux";
+  const masked = maskCheck(check);
+  const scripts = manualScripts({
+    type: check.type,
+    name: check.name,
+    typeLabel: check.type,
+    config: (masked.config as Record<string, unknown>) ?? {},
+    runOn,
+    preferred,
+    pushUrl: check.pushToken ? `${process.env.PUBLIC_URL ?? ""}/api/hb/${check.pushToken}` : null,
+  });
+  if (!scripts) {
+    res.json({ available: false });
+    return;
+  }
+  res.json({ available: true, ...scripts });
 });
 
 // Summary numbers and a bucketed time series for the check page's charts.

@@ -7,6 +7,53 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [5.14.0] - 2026-12-01
+
+### Added
+
+- **Run any check yourself.** Every check's page (and its quick panel on the Checks list)
+  has a **Run it yourself** button. It opens a ready-to-paste script for **Linux, macOS or
+  Windows** that does what the check does, with every setting applied. Each script prints
+  `UP` / `WARN` / `DOWN` and why, and exits 0 / 1 / 2 like a Nagios plugin. The panel says
+  where to run it, what to install, and which passwords it will ask for; it opens on the
+  system the check runs on. All 65 check types are covered. The six that only judge
+  history Looksee keeps (traps, syslog, anomaly, agent check-in, disk forecast,
+  vulnerabilities) say what to look at instead.
+- **[Run a check by hand](docs/manual-checks.md)**, a new reference (also in the app's
+  Help): how the scripts work, plus every check type's command-line version for an
+  example with all its settings. It's generated from the same code, and a test keeps it
+  current. Each [check reference](docs/check-reference.md) entry links to it, and the
+  user guide has a new section, *Running a check yourself*.
+- `GET /api/checks/:id/manual` returns the scripts. It needs a signed-in session, like
+  the check itself.
+
+### Security
+
+- Stored passwords, tokens and keys are never written into a script. The route builds
+  scripts from the check's masked settings. Each script asks for its secrets when it runs
+  (or reads an environment variable) and passes them to tools through environment
+  variables or temporary files, never on a command line.
+- Every setting is quoted so the shell treats it as text and can't run commands. The Bash
+  wrapper's end marker can't be forged by a setting. Comments can't be broken onto a new
+  line. "Calculate" expressions become code only from numbers, operators and known
+  names. Windows scripts are pure ASCII (other characters are written as `[char]0x…`), so
+  a non-English setting can't turn into a quote mark when PowerShell 5.1 reads a saved
+  `.ps1` as Windows-1252.
+- Settings that are fixed choices in the form (protocol, metric, target…) must be plain
+  words; anything else is ignored, since the API accepts any text. State-file names are
+  cut down to safe characters, so a crafted MAC address can't make a script write outside
+  its own folder. A fuzz test runs every check type's Linux and Windows script with a
+  hostile value in every setting, and fails if anything in it runs.
+- Updated node-forge 1.4.3 → 1.4.4 in the Android app's build tools (low-severity
+  advisory GHSA-w73w-hhm4-q25p; pulled in by Expo's command-line tools).
+
+### Fixed
+
+- The check reference said a Ping check's value was its round-trip time. It's the packet
+  loss %; response-time thresholds use the average round trip.
+- A DNS-zone test could time out under full-suite load (it makes five discovery runs).
+  Both DNS-zone test groups now allow 30 s. No assertion changed.
+
 ## [5.13.0] - 2026-12-01
 
 ### Added

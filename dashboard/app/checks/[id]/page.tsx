@@ -17,6 +17,7 @@ import { AlertRuleManager } from "../../components/AlertRuleManager";
 import { displayStatus, Details, DetailsToggle, Remediation, ResultFull } from "../../components/CheckDetail";
 import { RecoveryUrl, ResolveButton } from "../../components/CheckRecovery";
 import { ExclusionsApplied } from "../../components/ExclusionsApplied";
+import { RunItYourself } from "../../components/RunItYourself";
 import { BulkSettingsDialog } from "../../components/BulkSettingsDialog";
 import { AddToTemplateButton } from "../../components/TemplateDialogs";
 import { LineChart, StatusStrip } from "../../components/Charts";
@@ -182,6 +183,7 @@ export default function CheckPage() {
         <Remediation check={check} />
         <RecoveryUrl check={check} onChanged={loadCheck} />
         <ExclusionsApplied check={check} />
+        <RunItYourself checkId={check.id} />
       </div>
 
       <div className="mb-3 flex flex-wrap items-center gap-2">

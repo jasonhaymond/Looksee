@@ -10,6 +10,7 @@
 import { Fragment, useEffect, useState } from "react";
 import { RecoveryUrl, ResolveButton } from "./CheckRecovery";
 import { ExclusionsApplied } from "./ExclusionsApplied";
+import { RunItYourself } from "./RunItYourself";
 import { api, type Check, type CheckResult, type Site, type Endpoint } from "../lib/api";
 import { typeLabel } from "../lib/checkTypes";
 import { AlertRuleManager } from "./AlertRuleManager";
@@ -430,6 +431,7 @@ export function CheckDetail({
           </p>
           <RecoveryUrl check={check} onChanged={onChanged} />
           <ExclusionsApplied check={check} />
+          <RunItYourself checkId={check.id} />
           {check.pushUrl && (check.type === "heartbeat" || check.type === "push_value") && (
             <div className="space-y-1.5 rounded-md border border-[var(--border)] p-2">
               <p className="text-xs text-[var(--muted)]">

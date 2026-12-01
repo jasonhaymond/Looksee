@@ -7,7 +7,10 @@ a check will report before you add it.
 
 This guide is also built into the app (**Help & user guide → Check reference**), and
 every check's form has a **How this check works** link to its entry here. Every setting
-of every type, with its default, is listed in [check settings](check-settings.md). For
+of every type, with its default, is listed in [check settings](check-settings.md), and
+how to repeat any check from a command line — every setting included — is in
+[run a check by hand](manual-checks.md) (on a check's page, **Run it yourself** gives the
+exact script for that check). For
 using checks in general (adding, thresholds, alerts, exclusions, recovery), see the
 [user guide](user-guide.md).
 
@@ -67,7 +70,9 @@ and round-trip time. **Engine** (or an agent/collector).
 at loss %* → warn/down. Jitter is the average difference between consecutive round-trip
 times.
 
-**Value:** average round-trip time (ms); response-time thresholds apply to it.
+**Value:** packet loss (%), so value thresholds work on loss; response-time thresholds use the average round-trip time (ms).
+
+**Repeat it exactly:** **Run it yourself** on the check's page gives a ready-to-paste script with all your settings — see [run a check by hand](manual-checks.md#ping).
 
 **Check it yourself** *(from Looksee)*:
 
@@ -96,6 +101,8 @@ Redis) — no reply containing the text → down.
 
 **Value:** connect time (ms).
 
+**Repeat it exactly:** **Run it yourself** on the check's page gives a ready-to-paste script with all your settings — see [run a check by hand](manual-checks.md#tcp).
+
 **Check it yourself:**
 
 ```bash
@@ -121,6 +128,8 @@ only proof a service is there — a silent port can't be told apart from a close
 
 **Value:** reply time (ms).
 
+**Repeat it exactly:** **Run it yourself** on the check's page gives a ready-to-paste script with all your settings — see [run a check by hand](manual-checks.md#udp).
+
 **Check it yourself:** `echo -n ping | nc -u -w2 host 161` (Linux/macOS). Windows has no
 built-in UDP client; use the service's own client (e.g. `nslookup` for DNS on 53).
 
@@ -140,6 +149,8 @@ certificate errors fail the check unless *Skip TLS verification* is ticked.
 
 **Value:** the number at the JSON path, when numeric. Response time has its own
 thresholds.
+
+**Repeat it exactly:** **Run it yourself** on the check's page gives a ready-to-paste script with all your settings — see [run a check by hand](manual-checks.md#http).
 
 **Check it yourself:**
 
@@ -167,6 +178,8 @@ console.
 
 **Value:** page load time (ms).
 
+**Repeat it exactly:** **Run it yourself** on the check's page gives a ready-to-paste script with all your settings — see [run a check by hand](manual-checks.md#browser).
+
 **Check it yourself:** open the page in a normal browser with the developer tools
 (F12) **Console** tab open, and look for red errors. From a shell:
 `chromium --headless --dump-dom https://example.com | grep "expected text"`.
@@ -183,6 +196,8 @@ name (or the system resolver), checks the answer contains *Answer must contain*,
 for DNSSEC requires the server to set the AD (authenticated data) flag.
 
 **Value:** lookup time (ms).
+
+**Repeat it exactly:** **Run it yourself** on the check's page gives a ready-to-paste script with all your settings — see [run a check by hand](manual-checks.md#dns).
 
 **Check it yourself:**
 
@@ -271,6 +286,8 @@ each as its own table.
 
 **Value:** the number of records watched.
 
+**Repeat it exactly:** **Run it yourself** on the check's page gives a ready-to-paste script with all your settings — see [run a check by hand](manual-checks.md#dns_zone).
+
 **Check it yourself** *(from Looksee)*:
 
 ```bash
@@ -302,6 +319,8 @@ and 1.1 handshake and warns if either is accepted.
 
 **Value:** days until expiry.
 
+**Repeat it exactly:** **Run it yourself** on the check's page gives a ready-to-paste script with all your settings — see [run a check by hand](manual-checks.md#ssl_cert).
+
 **Check it yourself:**
 
 ```bash
@@ -327,6 +346,8 @@ list) and reads the *expiration* event date.
 
 **Value:** days until the registration expires.
 
+**Repeat it exactly:** **Run it yourself** on the check's page gives a ready-to-paste script with all your settings — see [run a check by hand](manual-checks.md#domain_expiry).
+
 **Check it yourself:** `whois example.com | grep -i expir` (Linux/macOS), or
 `https://rdap.org/domain/example.com` in a browser. Your registrar's dashboard is the
 final word.
@@ -342,6 +363,8 @@ answers a message. **Engine.**
 a message containing the expected text.
 
 **Value:** connection time (ms).
+
+**Repeat it exactly:** **Run it yourself** on the check's page gives a ready-to-paste script with all your settings — see [run a check by hand](manual-checks.md#websocket).
 
 **Check it yourself:** `npx wscat -c wss://example.com/socket` then type the message.
 In a browser console: `new WebSocket("wss://example.com/socket").onmessage = e => console.log(e.data)`.
@@ -361,6 +384,8 @@ STARTTLS if required), IMAP/POP3 greeting, FTP banner, SSH version banner, LDAP 
 banner against a regex (e.g. `OpenSSH_9`).
 
 **Value:** response time (ms).
+
+**Repeat it exactly:** **Run it yourself** on the check's page gives a ready-to-paste script with all your settings — see [run a check by hand](manual-checks.md#protocol).
 
 **Check it yourself:**
 
@@ -387,6 +412,8 @@ until it arrives (or the timeout passes), and deletes it if asked.
 
 **Value:** delivery time in seconds.
 
+**Repeat it exactly:** **Run it yourself** on the check's page gives a ready-to-paste script with all your settings — see [run a check by hand](manual-checks.md#email_roundtrip).
+
 **Check it yourself:** send yourself a message and time its arrival; check the mail
 server's queue (`postqueue -p` on Postfix, *Queue Viewer* on Exchange).
 
@@ -400,6 +427,8 @@ server's queue (`postqueue -p` on Postfix, *Queue Viewer* on Exchange).
 and calculates the clock offset from the four timestamps.
 
 **Value:** absolute offset (ms).
+
+**Repeat it exactly:** **Run it yourself** on the check's page gives a ready-to-paste script with all your settings — see [run a check by hand](manual-checks.md#ntp).
 
 **Check it yourself:**
 
@@ -424,6 +453,8 @@ the check. Binding port 68 needs privileges — see the deployment guide.
 
 **Value:** time to the first offer (ms).
 
+**Repeat it exactly:** **Run it yourself** on the check's page gives a ready-to-paste script with all your settings — see [run a check by hand](manual-checks.md#dhcp).
+
 **Check it yourself:** `sudo nmap --script broadcast-dhcp-discover` (Linux). On Windows,
 `ipconfig /renew` and `ipconfig /all` show which server gave the lease.
 
@@ -435,6 +466,8 @@ the check. Binding port 68 needs privileges — see the deployment guide.
 
 **How it works:** calls `grpc.health.v1.Health/Check` (for the named service, or the
 whole server) and expects `SERVING`.
+
+**Repeat it exactly:** **Run it yourself** on the check's page gives a ready-to-paste script with all your settings — see [run a check by hand](manual-checks.md#grpc).
 
 **Check it yourself:** `grpc_health_probe -addr=host:50051` or
 `grpcurl -plaintext host:50051 grpc.health.v1.Health/Check`.
@@ -448,6 +481,8 @@ whole server) and expects `SERVING`.
 **How it works:** connects (optionally with TLS and credentials) and checks the CONNACK
 return code.
 
+**Repeat it exactly:** **Run it yourself** on the check's page gives a ready-to-paste script with all your settings — see [run a check by hand](manual-checks.md#mqtt).
+
 **Check it yourself:** `mosquitto_sub -h broker -t '$SYS/broker/uptime' -C 1 -u user -P pass`.
 
 <a id="docker_registry"></a>
@@ -458,6 +493,8 @@ return code.
 exists. **Engine.**
 
 **How it works:** calls `/v2/` (handling token auth), then `HEAD /v2/<image>/manifests/<tag>`.
+
+**Repeat it exactly:** **Run it yourself** on the check's page gives a ready-to-paste script with all your settings — see [run a check by hand](manual-checks.md#docker_registry).
 
 **Check it yourself:** `curl -sI https://registry.example.com/v2/` (expect 200 or 401),
 or `docker manifest inspect registry.example.com/library/nginx:latest`.
@@ -475,6 +512,8 @@ and fail if the destination isn't reached.
 
 **Value:** hop count.
 
+**Repeat it exactly:** **Run it yourself** on the check's page gives a ready-to-paste script with all your settings — see [run a check by hand](manual-checks.md#traceroute).
+
 **Check it yourself:** `traceroute -n 1.1.1.1` / `mtr -rwc 10 1.1.1.1` (Linux/macOS),
 `tracert -d 1.1.1.1` / `pathping 1.1.1.1` (Windows).
 
@@ -487,6 +526,8 @@ and fail if the destination isn't reached.
 **How it works:** fetches an IP-echo URL (default `api.ipify.org`), remembers the
 address, and holds warn (or down) after a change. With *Expected IP* set, any other
 address is down.
+
+**Repeat it exactly:** **Run it yourself** on the check's page gives a ready-to-paste script with all your settings — see [run a check by hand](manual-checks.md#public_ip).
 
 **Check it yourself:** `curl -s https://api.ipify.org` / `(Invoke-RestMethod https://api.ipify.org)`.
 
@@ -502,6 +543,8 @@ answers on an IP. **Engine.**
 reads the system ARP/neighbour table. IP missing → down; MAC differs from the expected
 one → down (IP conflict or replaced device). With only a MAC set, it finds which IP
 that MAC has. Each sighting is recorded for [IP change tracking](#ip_change).
+
+**Repeat it exactly:** **Run it yourself** on the check's page gives a ready-to-paste script with all your settings — see [run a check by hand](manual-checks.md#arp_presence).
 
 **Check it yourself:** `ip neigh show 10.0.0.23` (Linux), `arp -n 10.0.0.23` (macOS),
 `arp -a | findstr 10.0.0.23` or `Get-NetNeighbor -IPAddress 10.0.0.23` (Windows). Only
@@ -523,6 +566,8 @@ and new IP. IPv6 is ignored unless ticked, because privacy addresses change by d
 
 **Value:** number of IP changes in the last 24 hours.
 
+**Repeat it exactly:** **Run it yourself** on the check's page gives a ready-to-paste script with all your settings — see [run a check by hand](manual-checks.md#ip_change).
+
 **Check it yourself:** on the device: `ip -br addr` (Linux), `ifconfig` (macOS),
 `ipconfig /all` (Windows). On the DHCP server: its lease list (pfSense: *Status → DHCP
 Leases*). Give the device a static mapping/reservation to stop it moving.
@@ -542,6 +587,8 @@ as % of the server's maximum; replication lag (seconds behind the primary); data
 size; queries running longer than N seconds; memory (Redis/MongoDB).
 
 **Value:** the chosen metric. Login time is the response time.
+
+**Repeat it exactly:** **Run it yourself** on the check's page gives a ready-to-paste script with all your settings — see [run a check by hand](manual-checks.md#database).
 
 **Check it yourself:**
 
@@ -572,6 +619,8 @@ previous run.
 
 **Value:** the combined number (per second if rate).
 
+**Repeat it exactly:** **Run it yourself** on the check's page gives a ready-to-paste script with all your settings — see [run a check by hand](manual-checks.md#prometheus).
+
 **Check it yourself:** `curl -s http://host:9100/metrics | grep '^node_filesystem_avail_bytes'`.
 
 <a id="webserver_status"></a>
@@ -583,6 +632,8 @@ previous run.
 **How it works:** reads nginx's `stub_status`, Apache's `mod_status?auto`, or Caddy's
 Prometheus metrics, and reports the chosen metric; request and error rates are
 per-second deltas between runs.
+
+**Repeat it exactly:** **Run it yourself** on the check's page gives a ready-to-paste script with all your settings — see [run a check by hand](manual-checks.md#webserver_status).
 
 **Check it yourself:** `curl http://127.0.0.1/nginx_status`,
 `curl "http://127.0.0.1/server-status?auto"`, `curl http://127.0.0.1:2019/metrics`.
@@ -600,6 +651,8 @@ own APIs, or any JSON API. **Engine.**
 NC-Token, Home Assistant long-lived token, `X-Plex-Token`, Jellyfin API key, Pi-hole app
 password) and reads the chosen metric — or, for any JSON API, the value at a JSON path;
 for Home Assistant, an entity's state compared with the expected state.
+
+**Repeat it exactly:** **Run it yourself** on the check's page gives a ready-to-paste script with all your settings — see [run a check by hand](manual-checks.md#app_integration).
 
 **Check it yourself:** e.g.
 `curl -H "NC-Token: …" "https://cloud.example.com/ocs/v2.php/apps/serverinfo/api/v1/info?format=json"`,
@@ -679,6 +732,8 @@ printer supply, printer error and sensor templates.
 
 **Value:** the value read or computed (× *Multiply by*, then *Calculate*).
 
+**Repeat it exactly:** **Run it yourself** on the check's page gives a ready-to-paste script with all your settings — see [run a check by hand](manual-checks.md#snmp).
+
 **Check it yourself** *(from Looksee)* — or use **Walk this device…** in the check form:
 
 ```bash
@@ -707,6 +762,8 @@ per-second deltas from the previous run — so the first run shows no traffic ye
 rates appear from the second run. Utilization = the busier direction ÷ `ifHighSpeed`.
 
 **Value:** the busiest port's utilization %.
+
+**Repeat it exactly:** **Run it yourself** on the check's page gives a ready-to-paste script with all your settings — see [run a check by hand](manual-checks.md#snmp_interfaces).
 
 **Check it yourself:**
 
@@ -737,6 +794,8 @@ excluded text before counting.
 
 **Value:** matching traps in the window.
 
+**Repeat it exactly:** **Run it yourself** on the check's page gives a ready-to-paste script with all your settings — see [run a check by hand](manual-checks.md#trap_match).
+
 **Check it yourself:** **Insights → Traps & syslog**. Send a test trap:
 `snmptrap -v2c -c public looksee-host:1162 '' 1.3.6.1.6.3.1.1.5.3`.
 
@@ -755,6 +814,8 @@ own after*, and excluded message texts.
 
 **Value:** matching messages in the window.
 
+**Repeat it exactly:** **Run it yourself** on the check's page gives a ready-to-paste script with all your settings — see [run a check by hand](manual-checks.md#syslog_match).
+
 **Check it yourself:** **Insights → Traps & syslog**; send a test with
 `logger -n looksee-host -P 1514 -p user.err "test link down"`.
 
@@ -770,6 +831,8 @@ power state, PSUs, fans, thermal). IPMI: runs `ipmitool -I lanplus … sdr` and 
 sensor states.
 
 **Value:** hottest temperature sensor (°C).
+
+**Repeat it exactly:** **Run it yourself** on the check's page gives a ready-to-paste script with all your settings — see [run a check by hand](manual-checks.md#bmc).
 
 **Check it yourself:**
 
@@ -797,6 +860,8 @@ vzdump task log.
 **Value:** CPU/memory %, storage %, number of guests not in the expected state, or hours
 since the last OK backup.
 
+**Repeat it exactly:** **Run it yourself** on the check's page gives a ready-to-paste script with all your settings — see [run a check by hand](manual-checks.md#proxmox).
+
 **Check it yourself:** on a node: `pvecm status`, `pvesh get /nodes/pve1/status`,
 `qm list` / `pct list`, `pvesm status`, and the *Tasks* panel for vzdump.
 
@@ -811,6 +876,8 @@ state.
 
 **Value:** VMs not powered on, or datastore % used.
 
+**Repeat it exactly:** **Run it yourself** on the check's page gives a ready-to-paste script with all your settings — see [run a check by hand](manual-checks.md#vmware).
+
 **Check it yourself:** the vSphere client; on ESXi over SSH: `vim-cmd vmsvc/getallvms`,
 `esxcli storage filesystem list`.
 
@@ -824,6 +891,8 @@ state.
 expected state (default *Running*), skipping ignored VMs.
 
 **Value:** VMs not in the expected state.
+
+**Repeat it exactly:** **Run it yourself** on the check's page gives a ready-to-paste script with all your settings — see [run a check by hand](manual-checks.md#agent_hyperv).
 
 **Check it yourself:** `Get-VM | Select-Object Name, State, Uptime` (elevated PowerShell).
 
@@ -841,6 +910,8 @@ The agent's user needs access to the socket (on Linux, the `docker` group — se
 agent README).
 
 **Value:** problem count, restarts, or CPU/memory %.
+
+**Repeat it exactly:** **Run it yourself** on the check's page gives a ready-to-paste script with all your settings — see [run a check by hand](manual-checks.md#agent_docker).
 
 **Check it yourself:**
 
@@ -869,6 +940,8 @@ thresholds. The *updates* metrics leave out Ubuntu phased updates (Ubuntu's grad
 rollout holds them back anyway); `updates.phased` counts them on their own.
 
 **Value:** the metric.
+
+**Repeat it exactly:** **Run it yourself** on the check's page gives a ready-to-paste script with all your settings — see [run a check by hand](manual-checks.md#host_metric).
 
 **Check it yourself** — the same numbers by hand:
 
@@ -921,6 +994,8 @@ Older single-number checks kept for existing setups; **Endpoint metric** covers 
 detail. Same commands as above. With agent 5.5+ the memory check also shows the memory
 detail above in its results, and a failing one adds the short summary to its message.
 
+**Repeat it exactly:** **Run it yourself** on the check's page gives a ready-to-paste script with all your settings — see run a check by hand: [CPU](manual-checks.md#host_cpu), [memory](manual-checks.md#host_memory), [disk](manual-checks.md#host_disk).
+
 <a id="disk_forecast"></a>
 
 ### Disk full forecast
@@ -933,6 +1008,8 @@ over* period and projects when it reaches 100%. A shrinking or flat disk is fine
 
 **Value:** days until full.
 
+**Repeat it exactly:** **Run it yourself** on the check's page gives a ready-to-paste script with all your settings — see [run a check by hand](manual-checks.md#disk_forecast).
+
 **Check it yourself:** compare `df -h` (or `Get-Volume`) over a few days; find what's
 growing with `du -xh --max-depth=1 / | sort -h` or WinDirStat/TreeSize.
 
@@ -944,6 +1021,8 @@ growing with `du -xh --max-depth=1 / | sort -h` or WinDirStat/TreeSize.
 
 **How it works:** the agent's reported boot time changing means the machine restarted; the
 check holds warn (or down) for the hold period so an alert rule catches it.
+
+**Repeat it exactly:** **Run it yourself** on the check's page gives a ready-to-paste script with all your settings — see [run a check by hand](manual-checks.md#host_reboot).
 
 **Check it yourself:** `last -x reboot | head` / `uptime -s` (Linux), `last reboot`
 (macOS), Event Viewer → System, events 6005/6006/6008/1074/41 (Windows), or
@@ -960,6 +1039,8 @@ inventory changes, interfaces, or mounts. **Report.**
 chosen status for the hold period when something was added or removed, naming what
 changed.
 
+**Repeat it exactly:** **Run it yourself** on the check's page gives a ready-to-paste script with all your settings — see [run a check by hand](manual-checks.md#host_change).
+
 **Check it yourself:** `who` / `ss -tlnp` / `ip link` / `findmnt` (Linux); `query user`,
 `Get-NetTCPConnection -State Listen` (Windows).
 
@@ -974,6 +1055,8 @@ running, and the network path to Looksee working. **Engine.**
 silence. *Status when silent* (Advanced) chooses down or warn.
 
 **Value:** seconds since the last report.
+
+**Repeat it exactly:** **Run it yourself** on the check's page gives a ready-to-paste script with all your settings — see [run a check by hand](manual-checks.md#agent_heartbeat).
 
 **Check it yourself:** `systemctl status looksee-agent` and
 `journalctl -u looksee-agent -n 50` (Linux); `sudo launchctl list | grep looksee`
@@ -997,6 +1080,8 @@ on Linux; `Get-Service` on Windows. Use **Browse** in the form to pick from the
 endpoint's services with their state. **Advanced → Should be: Stopped** turns it around:
 the check fails if the service *is* running — for services that should stay off
 (Telnet, Remote Registry). Needs agent 5.0.
+
+**Repeat it exactly:** **Run it yourself** on the check's page gives a ready-to-paste script with all your settings — see [run a check by hand](manual-checks.md#agent_service).
 
 **Check it yourself:**
 
@@ -1022,6 +1107,8 @@ matches `nginx.exe`); counts them, or sums their CPU % / resident memory.
 
 **Value:** count, CPU %, or MB.
 
+**Repeat it exactly:** **Run it yourself** on the check's page gives a ready-to-paste script with all your settings — see [run a check by hand](manual-checks.md#agent_process).
+
 **Check it yourself:** `pgrep -a nginx` / `ps aux | grep nginx` (Linux/macOS),
 `Get-Process nginx | Select-Object Id, CPU, WorkingSet64` or Task Manager → Details
 (Windows). The endpoint's **Processes** tab shows the same list.
@@ -1039,6 +1126,8 @@ updaters and on-demand services do that routinely. Excluded services (own list o
 reusable lists; `*` and `?` wildcards) are skipped.
 
 **Value:** how many.
+
+**Repeat it exactly:** **Run it yourself** on the check's page gives a ready-to-paste script with all your settings — see [run a check by hand](manual-checks.md#agent_services_overview).
 
 **Check it yourself:**
 
@@ -1062,6 +1151,8 @@ timer's service. **Agent.** (Cron has no record of results — use a
 success). Linux: `systemctl show <unit>` (Result, ExecMainStatus, last exit time).
 
 **Value:** hours since it last ran.
+
+**Repeat it exactly:** **Run it yourself** on the check's page gives a ready-to-paste script with all your settings — see [run a check by hand](manual-checks.md#agent_scheduled_task).
 
 **Check it yourself:** `Get-ScheduledTask -TaskName Nightly | Get-ScheduledTaskInfo`
 (Windows), `systemctl list-timers` and `systemctl status backup.service` (Linux).
@@ -1096,6 +1187,8 @@ its scripts), and only that agent can report the result.
 
 **Value:** the first perfdata value, or the first number in the output.
 
+**Repeat it exactly:** **Run it yourself** on the check's page gives a ready-to-paste script with all your settings — see [run a check by hand](manual-checks.md#agent_script).
+
 **Check it yourself:** run it exactly as the agent does, as the agent's user:
 
 ```bash
@@ -1123,6 +1216,8 @@ watchdog compares a directory snapshot with the previous one and holds the statu
 the hold period.
 
 **Value:** minutes old, MB, or count.
+
+**Repeat it exactly:** **Run it yourself** on the check's page gives a ready-to-paste script with all your settings — see [run a check by hand](manual-checks.md#agent_file).
 
 **Check it yourself:**
 
@@ -1160,6 +1255,8 @@ runs in the background and never delays the agent's reports.
 
 **Value:** total GB scanned (thresholds on it work as "this folder is over X GB").
 
+**Repeat it exactly:** **Run it yourself** on the check's page gives a ready-to-paste script with all your settings — see [run a check by hand](manual-checks.md#agent_disk_tree).
+
 **Check it yourself:**
 
 ```bash
@@ -1183,6 +1280,8 @@ inverted) since the last run; the matched lines are in the result details.
 
 **Value:** new matching lines.
 
+**Repeat it exactly:** **Run it yourself** on the check's page gives a ready-to-paste script with all your settings — see [run a check by hand](manual-checks.md#agent_log).
+
 **Check it yourself:** `tail -f /var/log/app/app.log | grep -E 'ERROR|FATAL'`;
 `Get-Content C:\logs\app.log -Wait -Tail 20 | Select-String 'ERROR'`.
 
@@ -1196,6 +1295,8 @@ matching text. **Agent** (Linux).
 **How it works:** reads `journalctl` from a saved cursor, so each entry is counted once.
 
 **Value:** new matching entries.
+
+**Repeat it exactly:** **Run it yourself** on the check's page gives a ready-to-paste script with all your settings — see [run a check by hand](manual-checks.md#agent_journal).
 
 **Check it yourself:** `journalctl -u nginx -p err --since "-1h"`.
 
@@ -1215,6 +1316,8 @@ shutdown), 1001 (blue screen, source *BugCheck*), 7031/7034 (service crashed), 7
 *Microsoft-Windows-PrintService/Operational* (failed print jobs).
 
 **Value:** new matching events.
+
+**Repeat it exactly:** **Run it yourself** on the check's page gives a ready-to-paste script with all your settings — see [run a check by hand](manual-checks.md#agent_eventlog).
 
 **Check it yourself:**
 
@@ -1237,6 +1340,8 @@ by sum/avg/max/min).
 
 **Value:** the counter value.
 
+**Repeat it exactly:** **Run it yourself** on the check's page gives a ready-to-paste script with all your settings — see [run a check by hand](manual-checks.md#agent_perfcounter).
+
 **Check it yourself:** `Get-Counter '\Processor(_Total)\% Processor Time' -SampleInterval 1 -MaxSamples 3`;
 list counters with `Get-Counter -ListSet * | Select-Object CounterSetName`.
 
@@ -1252,6 +1357,8 @@ about every 2 minutes on an active tunnel); otherwise the interface's up flag.
 
 **Value:** seconds since the last WireGuard handshake.
 
+**Repeat it exactly:** **Run it yourself** on the check's page gives a ready-to-paste script with all your settings — see [run a check by hand](manual-checks.md#agent_vpn).
+
 **Check it yourself:** `sudo wg show wg0 latest-handshakes`, `ip link show tun0`,
 `tailscale status`; on Windows `Get-NetAdapter | Where-Object InterfaceDescription -match 'WireGuard|TAP|Tailscale'`.
 
@@ -1265,6 +1372,8 @@ about every 2 minutes on an active tunnel); otherwise the interface's up flag.
 battery → warn, low battery → down.
 
 **Value:** battery charge %.
+
+**Repeat it exactly:** **Run it yourself** on the check's page gives a ready-to-paste script with all your settings — see [run a check by hand](manual-checks.md#agent_ups).
 
 **Check it yourself:** `upsc ups@localhost` / `apcaccess status`.
 
@@ -1280,6 +1389,8 @@ Passphrase and extra environment are passed as environment variables, never on t
 command line.
 
 **Value:** hours since the newest backup.
+
+**Repeat it exactly:** **Run it yourself** on the check's page gives a ready-to-paste script with all your settings — see [run a check by hand](manual-checks.md#agent_backup).
 
 **Check it yourself:** `BORG_PASSPHRASE=… borg list --last 3 ssh://backup@nas/./repo`,
 `restic -r … snapshots --latest 3`, or the Veeam console's job history.
@@ -1311,6 +1422,8 @@ show here too. **Expected users** matches ignoring case and with or without the 
 (`alice` also matches `CORP\alice`), and `*` matches anything.
 
 **Value:** the number of sessions; thresholds apply, so *Warn above 2* flags a busy server.
+
+**Repeat it exactly:** **Run it yourself** on the check's page gives a ready-to-paste script with all your settings — see [run a check by hand](manual-checks.md#host_rdp_sessions).
 
 **Check it yourself:**
 
@@ -1354,6 +1467,8 @@ change history (last 500) and the current accounts.
 
 **Value:** the number of accounts watched.
 
+**Repeat it exactly:** **Run it yourself** on the check's page gives a ready-to-paste script with all your settings — see [run a check by hand](manual-checks.md#agent_users).
+
 **Check it yourself:**
 
 ```bash
@@ -1389,6 +1504,8 @@ counted nor listed.
 Each package in the result says how to install it if the usual update leaves it out
 (`fix`, `command`, a help link) — see [Patching updates & vulnerabilities](patching.md).
 
+**Repeat it exactly:** **Run it yourself** on the check's page gives a ready-to-paste script with all your settings — see [run a check by hand](manual-checks.md#host_packages).
+
 **Check it yourself:**
 
 ```bash
@@ -1412,6 +1529,8 @@ changed, holds the chosen status for the hold period, naming what changed. *Only
 ignored (browsers that update themselves daily are good candidates).
 
 **Value:** packages installed.
+
+**Repeat it exactly:** **Run it yourself** on the check's page gives a ready-to-paste script with all your settings — see [run a check by hand](manual-checks.md#host_software).
 
 **Check it yourself:** `zgrep -h " install \| upgrade \| remove " /var/log/dpkg.log*`
 (Debian/Ubuntu), `rpm -qa --last | head` (RPM), *Settings → Apps → Installed apps* or
@@ -1442,6 +1561,8 @@ is released yet), `fix` (why the usual update didn't fix it and what to do), `co
 the `advisory` link and a help link; each unsupported product has its upgrade path —
 see [Patching updates & vulnerabilities](patching.md).
 
+**Repeat it exactly:** **Run it yourself** on the check's page gives a ready-to-paste script with all your settings — see [run a check by hand](manual-checks.md#host_vulnerable).
+
 **Check it yourself:** paste a package into [osv.dev](https://osv.dev/list); on Ubuntu
 `pro security-status`; `npm audit` / `pip-audit` / `composer audit` in an application
 folder; `cat /etc/os-release` and look the version up on endoflife.date.
@@ -1458,6 +1579,8 @@ folder; `cat /etc/os-release` and look the version up on endoflife.date.
 `?status=`). If no call arrives within the interval plus the grace period, the check
 goes down. See the user guide's [Heartbeats](user-guide.md#heartbeats-and-pushed-values).
 
+**Repeat it exactly:** **Run it yourself** on the check's page gives a ready-to-paste script with all your settings — see [run a check by hand](manual-checks.md#heartbeat).
+
 **Check it yourself:** run the job by hand and watch the check turn up; check cron with
 `grep CRON /var/log/syslog` or `journalctl -u cron`.
 
@@ -1472,6 +1595,8 @@ anomaly detection apply.
 
 **Value:** the pushed value.
 
+**Repeat it exactly:** **Run it yourself** on the check's page gives the call your script makes, with the check's own push URL — see [run a check by hand](manual-checks.md#push_value).
+
 <a id="calculated"></a>
 
 ### Calculated value
@@ -1485,6 +1610,8 @@ value, or is older than *Inputs must be newer than*, the result is **unknown** r
 a number worked out from stale data.
 
 **Value:** the result; thresholds apply.
+
+**Repeat it exactly:** **Run it yourself** on the check's page gives a ready-to-paste script with all your settings — see [run a check by hand](manual-checks.md#calculated).
 
 **Check it yourself:** open each input check's page and do the sum.
 
@@ -1502,6 +1629,8 @@ direction) is warn, more than 1.5× that is down. It learns before judging: unti
 are *at least N samples* it reports up with "Learning baseline".
 
 **Value:** the z-score (how many standard deviations from normal).
+
+**Repeat it exactly:** **Run it yourself** on the check's page gives a ready-to-paste script with all your settings — see [run a check by hand](manual-checks.md#anomaly).
 
 **Check it yourself:** open the source check's page and compare its chart over 7 or 30
 days with the current value.

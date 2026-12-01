@@ -669,6 +669,27 @@ const qs = (params: Record<string, unknown>) => {
 // promise of its response type; the route path in each line says which engine
 // file handles it (/api/checks → engine/src/routes/checks.ts, and so on).
 
+/** One system's "Run it yourself" script, or why there isn't one. */
+export type ManualScript = { script: string } | { unavailable: string };
+
+/**
+ * GET /api/checks/:id/manual: ready-to-paste scripts that do what the check
+ * does (engine services/manual). Secrets are never in them — "asks" names
+ * what each script asks for when it runs.
+ */
+export type ManualScripts =
+  | { available: false }
+  | {
+      available: true;
+      type: string;
+      runOn: string;
+      preferred: "linux" | "macos" | "windows";
+      scripts: Record<"linux" | "macos" | "windows", ManualScript>;
+      needs: Partial<Record<"linux" | "macos" | "windows", string>>;
+      notes: string[];
+      asks: string[];
+    };
+
 export const api = {
   // Sign-in, two-factor, passkeys and password (routes/auth.ts), and the
   // outbound watchdog (routes/watchdog.ts).
@@ -761,6 +782,8 @@ export const api = {
     request<{ created: Check[]; errors: { target: string; error: string }[] }>("/api/checks/batch", json(input)),
   check: (id: string) => request<Check>(`/api/checks/${id}`),
   checkStats: (id: string, hours: number) => request<CheckStats>(`/api/checks/${id}/stats${qs({ hours })}`),
+  // "Run it yourself": scripts that repeat this check by hand (routes/checks.ts GET /:id/manual).
+  checkManual: (id: string) => request<ManualScripts>(`/api/checks/${id}/manual`),
   snmpWalk: (input: { config: Record<string, unknown>; siteId?: string; checkId?: string }) => request<{ rows: WalkRow[]; truncated: boolean } | { jobId: string }>("/api/checks/snmp-walk", json(input)),
   snmpOids: (q: string) => request<OidInfo[]>(`/api/checks/snmp-oids?q=${encodeURIComponent(q)}`),
   snmpWalkJob: (jobId: string) => request<{ rows: WalkRow[]; truncated: boolean } | { pending: true }>(`/api/checks/snmp-walk/${jobId}`),

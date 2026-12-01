@@ -36,6 +36,7 @@ two-factor, IP restriction, attack alerts), [windows-agent-security.md](windows-
    - [Leaving results out of statistics](#leaving-results-out-of-statistics)
    - [Resolving and recovery](#resolving-and-recovery)
    - [When a check fails: things to check](#when-a-check-fails-things-to-check)
+   - [Running a check yourself](#running-a-check-yourself)
    - [Custom scripts with expected output](#custom-scripts-with-expected-output)
    - [DNS zone history](#dns-zone-history)
    - [SNMP: walks, counters and the walk browser](#snmp-walks-counters-and-the-walk-browser)
@@ -425,6 +426,31 @@ concrete next steps worked out from the failure message and the check type — e
 connection, or the exact command to see why a service stopped. The same list is
 included in alert messages through the `{{remediation}}` template variable (it's in the
 default templates). They're starting points, not a diagnosis.
+
+### Running a check yourself
+
+Any check can be repeated from a command line, with all of its settings — to confirm a
+failure, try a setting before saving it, or see exactly what Looksee does.
+
+1. Open the check (its page, or its quick panel on the Checks list) and press
+   **Run it yourself**. The panel opens on the system the check runs on.
+2. Pick **Linux**, **macOS** or **Windows**. The panel says where to run it (**Run it on**),
+   what to install first (**Needs**), and any password or token it will ask for
+   (**Asks for**) — stored secrets are never put in the script.
+3. Press **Copy** and paste it into a terminal (Linux / macOS) or PowerShell (Windows) on
+   that machine. For agent and endpoint checks, use an elevated prompt (`sudo`, or *Run as
+   Administrator*), as the agent runs as root / SYSTEM.
+4. It prints one line like the check's result — for example
+   `UP: Connected to mail.example.test:25 in 12ms` or `DOWN: HTTP 503` — and exits with 0
+   (UP), 1 (WARN), 2 (DOWN) or 3 (UNKNOWN). `UNKNOWN: jq isn't installed` means a tool from
+   **Needs** is missing.
+
+Checks that compare with last time (rates, new log lines, changes) remember the script's
+previous run on that machine, so run it twice to see a rate or a change. A few check types
+only judge history Looksee keeps (SNMP traps, syslog, anomalies, agent check-ins, disk
+forecasts, vulnerability lookups); for those the panel explains what to look at instead.
+Every type, with an example for every setting, is in
+[run a check by hand](manual-checks.md).
 
 ### Custom scripts with expected output
 
